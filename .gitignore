@@ -1,8 +1,6 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -11,14 +9,14 @@
 !.yarn/versions
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build/
 
 # misc
 .DS_Store
@@ -30,19 +28,17 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# env files
+.env
+.env.*
 !.env.example
 
-# prisma sqlite dev db
-/prisma/*.db
-/prisma/*.db-journal
-/dev.db
-/dev.db-journal
-/build-placeholder.db
+# sqlite dev databases (legacy; migrated to postgres)
+*.db
+*.db-journal
 
-# real user data exported from HabitForge for one-off import — never commit
-/prisma/import-data/
+# import data (one-off HabitForge export)
+prisma/import-data/
 
 # vercel
 .vercel

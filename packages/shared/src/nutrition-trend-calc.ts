@@ -1,4 +1,4 @@
-import { computeMacroSummary, type MacroEntry } from "@/lib/macro-summary-calc";
+import { computeMacroSummary, type MacroEntry } from "./macro-summary-calc";
 
 export interface DailyMacroPoint {
   dateLabel: string; // "YYYY-MM-DD", local calendar day

@@ -11,7 +11,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { FoodSearchCombobox } from "@/components/nutrition/FoodSearchCombobox";
 import { createRecipe, updateRecipe } from "@/lib/actions/recipes";
-import { computeRecipeMacrosPerServing } from "@/lib/recipe-macro-calc";
+import { computeRecipeMacrosPerServing } from "@fuel/shared";
 import { getActionErrorMessage } from "@/lib/action-error";
 import type { NormalizedFood } from "@/lib/food-search";
 

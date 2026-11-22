@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { computeVolume, evaluateRecord } from "@/lib/personal-record-calc";
+import { computeVolume, evaluateRecord } from "@fuel/shared";
 
 async function requireUserId(): Promise<string> {
   const session = await auth();

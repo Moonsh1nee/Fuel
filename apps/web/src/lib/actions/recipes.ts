@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { computeRecipeMacrosPerServing } from "@/lib/recipe-macro-calc";
+import { computeRecipeMacrosPerServing } from "@fuel/shared";
 
 async function requireUserId(): Promise<string> {
   const session = await auth();

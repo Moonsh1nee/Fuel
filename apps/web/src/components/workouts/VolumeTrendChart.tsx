@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { listWorkoutLogsRange } from "@/lib/actions/workouts";
-import { buildWeeklyVolumeTrend, type WeeklyVolumePoint } from "@/lib/workout-trend-calc";
+import { buildWeeklyVolumeTrend, type WeeklyVolumePoint } from "@fuel/shared";
 
 const WEEKS = 12;
 const weekFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });

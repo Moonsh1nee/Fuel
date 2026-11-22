@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeMacroSummary } from "@/lib/macro-summary-calc";
+import { computeMacroSummary } from "./macro-summary-calc";
 
 describe("computeMacroSummary", () => {
   it("sums calories/protein/carbs/fat across entries", () => {

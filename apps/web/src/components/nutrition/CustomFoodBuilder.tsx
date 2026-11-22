@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { FoodSearchCombobox } from "@/components/nutrition/FoodSearchCombobox";
 import { createCustomFood } from "@/lib/actions/custom-foods";
-import { computeCompositeMacros } from "@/lib/composite-food-calc";
+import { computeCompositeMacros } from "@fuel/shared";
 import { getActionErrorMessage } from "@/lib/action-error";
 import type { NormalizedFood } from "@/lib/food-search";
 

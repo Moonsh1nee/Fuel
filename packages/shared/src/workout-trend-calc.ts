@@ -1,4 +1,4 @@
-import { computeVolume } from "@/lib/personal-record-calc";
+import { computeVolume } from "./personal-record-calc";
 
 function localDateKey(date: Date): string {
   const year = date.getFullYear();

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createFoodLog } from "@/lib/actions/nutrition";
-import { scaleMacrosByGrams, type MacrosPer100g } from "@/lib/serving-calc";
+import { scaleMacrosByGrams, type MacrosPer100g } from "@fuel/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

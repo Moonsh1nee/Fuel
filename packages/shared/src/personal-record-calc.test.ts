@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeVolume, evaluateRecord } from "@/lib/personal-record-calc";
+import { computeVolume, evaluateRecord } from "./personal-record-calc";
 
 describe("computeVolume", () => {
   it("multiplies weight by reps per set by sets", () => {

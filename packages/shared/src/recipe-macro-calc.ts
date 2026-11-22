@@ -1,4 +1,4 @@
-import { sumAbsoluteMacros, type MacrosPer100g, type ScaledMacros } from "@/lib/serving-calc";
+import { sumAbsoluteMacros, type MacrosPer100g, type ScaledMacros } from "./serving-calc";
 
 export interface RecipeIngredientInput {
   grams: number;

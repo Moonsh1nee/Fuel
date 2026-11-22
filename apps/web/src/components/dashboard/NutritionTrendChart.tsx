@@ -1,7 +1,7 @@
 "use client";
 
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
-import type { DailyMacroPoint } from "@/lib/nutrition-trend-calc";
+import type { DailyMacroPoint } from "@fuel/shared";
 
 const dayFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
 

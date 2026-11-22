@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import type { MacroSummary } from "@/lib/macro-summary-calc";
+import type { MacroSummary } from "@fuel/shared";
 
 const METRICS: { key: keyof MacroSummary; label: string; unit: string }[] = [
   { key: "totalCalories", label: "Калории", unit: "ккал" },

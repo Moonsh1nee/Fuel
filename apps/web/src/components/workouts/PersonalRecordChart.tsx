@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { buildRecordProgression } from "@/lib/workout-trend-calc";
+import { buildRecordProgression } from "@fuel/shared";
 import type { PersonalRecordItem } from "@/components/workouts/PersonalRecordsList";
 
 const RECORD_TYPE_LABELS: Record<string, string> = {

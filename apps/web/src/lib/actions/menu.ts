@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { buildMonthMenu, type MealType as GenMealType, type RecipeCandidate } from "@/lib/menu-generation";
-import { mulberry32 } from "@/lib/seeded-rng";
-import { computeShoppingList, type ShoppingListIngredientInput } from "@/lib/shopping-list-calc";
+import { buildMonthMenu, type MealType as GenMealType, type RecipeCandidate } from "@fuel/shared";
+import { mulberry32 } from "@fuel/shared";
+import { computeShoppingList, type ShoppingListIngredientInput } from "@fuel/shared";
 
 async function requireUserId(): Promise<string> {
   const session = await auth();

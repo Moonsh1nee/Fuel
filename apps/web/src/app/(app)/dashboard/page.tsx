@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { computeMacroSummary } from "@/lib/macro-summary-calc";
-import { buildDailyMacroTrend } from "@/lib/nutrition-trend-calc";
+import { computeMacroSummary } from "@fuel/shared";
+import { buildDailyMacroTrend } from "@fuel/shared";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { NutritionTrendChart } from "@/components/dashboard/NutritionTrendChart";

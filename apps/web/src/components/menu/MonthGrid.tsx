@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { getMonthGridDays } from "@/lib/calendar-grid-calc";
+import { getMonthGridDays } from "@fuel/shared";
 import { DayCell } from "@/components/menu/DayCell";
 
 export interface MenuEntryItem {

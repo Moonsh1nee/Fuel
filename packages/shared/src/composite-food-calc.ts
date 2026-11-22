@@ -1,4 +1,4 @@
-import { sumAbsoluteMacros, type MacrosPer100g } from "@/lib/serving-calc";
+import { sumAbsoluteMacros, type MacrosPer100g } from "./serving-calc";
 
 export interface CompositeComponentInput {
   grams: number;

@@ -8,7 +8,7 @@ import { DailyMacroSummary } from "@/components/nutrition/DailyMacroSummary";
 import { FoodLogForm } from "@/components/nutrition/FoodLogForm";
 import { FoodLogList, type FoodLogItem } from "@/components/nutrition/FoodLogList";
 import { listFoodLogs, getDailyMacroSummary } from "@/lib/actions/nutrition";
-import type { MacroSummary } from "@/lib/macro-summary-calc";
+import type { MacroSummary } from "@fuel/shared";
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);

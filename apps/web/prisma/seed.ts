@@ -1,17 +1,12 @@
+import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import argon2 from "argon2";
-import { computeRecipeMacrosPerServing } from "../src/lib/recipe-macro-calc";
+import { computeRecipeMacrosPerServing } from "@fuel/shared";
 
-function resolveSqlitePath(databaseUrl: string | undefined): string {
-  if (!databaseUrl) return "./prisma/dev.db";
-  return databaseUrl.startsWith("file:") ? databaseUrl.slice("file:".length) : databaseUrl;
-}
-
-const adapter = new PrismaBetterSqlite3({
-  url: resolveSqlitePath(process.env.DATABASE_URL),
-});
-const prisma = new PrismaClient({ adapter });
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL is not set");
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 // Ported from habitforge-backend's system exercise library
 // (alembic migration s5g6h7i8j9k0_add_exercise_library_and_personal_records.py).

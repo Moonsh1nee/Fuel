@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { PrismaClient, type MealType } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 // One-off migration script: imports a single user's nutrition/workout data
 // exported from HabitForge/GetGrip (see
@@ -11,15 +11,9 @@ import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 //
 // Usage: npx tsx prisma/import-getgrip.ts <path-to-export.json> <email>
 
-function resolveSqlitePath(databaseUrl: string | undefined): string {
-  if (!databaseUrl) return "./prisma/dev.db";
-  return databaseUrl.startsWith("file:") ? databaseUrl.slice("file:".length) : databaseUrl;
-}
-
-const adapter = new PrismaBetterSqlite3({
-  url: resolveSqlitePath(process.env.DATABASE_URL),
-});
-const prisma = new PrismaClient({ adapter });
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL is not set");
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 interface SourceMealTemplate {
   id: string;

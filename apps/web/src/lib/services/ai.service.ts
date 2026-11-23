@@ -12,6 +12,8 @@ export interface ResolvedCandidate {
   estimatedWeightGrams: number;
   confidence: "high" | "medium" | "low";
   status: "matched" | "manual";
+  /** Where the macros came from. */
+  source?: "custom" | "reference" | "off";
   customFoodId?: string;
   barcode?: string;
   per100g: MacrosPer100g | null;
@@ -104,6 +106,7 @@ async function resolveAndPersist(
     let per100g: MacrosPer100g | null = null;
     let customFoodId: string | undefined;
     let barcode: string | undefined;
+    let source: ResolvedCandidate["source"];
 
     if (match.customFoodId) {
       const food = customFoods.find((f) => f.id === match.customFoodId);
@@ -116,7 +119,18 @@ async function resolveAndPersist(
           alcoholPer100g: food.alcoholPer100g,
         };
         customFoodId = food.id;
+        source = "custom";
       }
+    } else if (match.referenceFood) {
+      const food = match.referenceFood;
+      per100g = {
+        caloriesPer100g: food.caloriesPer100g,
+        proteinPer100g: food.proteinPer100g,
+        carbsPer100g: food.carbsPer100g,
+        fatPer100g: food.fatPer100g,
+        alcoholPer100g: food.alcoholPer100g ?? null,
+      };
+      source = "reference";
     } else if (match.offFood) {
       const food = match.offFood;
       per100g = {
@@ -127,6 +141,7 @@ async function resolveAndPersist(
         alcoholPer100g: food.alcoholPer100g ?? null,
       };
       barcode = food.barcode ?? undefined;
+      source = "off";
     }
 
     const scaled = per100g ? scaleMacrosByGrams(per100g, item.estimatedWeightGrams) : null;
@@ -136,6 +151,7 @@ async function resolveAndPersist(
       estimatedWeightGrams: item.estimatedWeightGrams,
       confidence: item.confidence,
       status: match.status,
+      source,
       customFoodId,
       barcode,
       per100g,
@@ -173,14 +189,16 @@ async function resolveAndPersist(
   return { estimateId: estimate.id, items };
 }
 
+// `nullish` (not just optional): mobile clients serialize absent macros as
+// JSON null, which a plain `.optional()` would reject with a 400.
 export const confirmItemSchema = z.object({
   name: z.string().min(1).max(200),
   grams: z.number().positive(),
-  calories: z.number().int().min(0).optional(),
-  protein: z.number().min(0).optional(),
-  carbs: z.number().min(0).optional(),
-  fat: z.number().min(0).optional(),
-  alcohol: z.number().min(0).optional(),
+  calories: z.number().int().min(0).nullish(),
+  protein: z.number().min(0).nullish(),
+  carbs: z.number().min(0).nullish(),
+  fat: z.number().min(0).nullish(),
+  alcohol: z.number().min(0).nullish(),
 });
 
 export const confirmEstimateSchema = z.object({
@@ -210,11 +228,11 @@ export async function confirmEstimate(userId: string, estimateId: string, input:
           mealType,
           name: item.name,
           gramsLogged: item.grams,
-          calories: item.calories,
-          protein: item.protein,
-          carbs: item.carbs,
-          fat: item.fat,
-          alcoholGrams: item.alcohol,
+          calories: item.calories ?? undefined,
+          protein: item.protein ?? undefined,
+          carbs: item.carbs ?? undefined,
+          fat: item.fat ?? undefined,
+          alcoholGrams: item.alcohol ?? undefined,
         },
       }),
     ),

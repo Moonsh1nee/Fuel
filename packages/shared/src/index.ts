@@ -12,3 +12,4 @@ export * from "./workout-trend-calc";
 export * from "./nutrition-goals-calc";
 export * from "./daily-progress-calc";
 export * from "./alcohol-calc";
+export * from "./food-reference";

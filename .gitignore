@@ -50,3 +50,6 @@ next-env.d.ts
 .expo/
 dist-check/
 *.hbc
+
+# local scratch (downloaded test assets)
+.tmp/

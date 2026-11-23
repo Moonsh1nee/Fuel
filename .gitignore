@@ -46,3 +46,7 @@ prisma/import-data/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# expo
+.expo/
+dist-check/
+*.hbc

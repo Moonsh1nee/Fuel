@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { computeMacroSummary } from "@fuel/shared";
+import { computeDailyProgress, computeMacroSummary } from "@fuel/shared";
+import { getDailyTargets } from "@/lib/services/goal.service";
 
 export const foodLogCreateSchema = z.object({
   date: z.coerce.date(),
@@ -51,4 +52,20 @@ export async function deleteFoodLog(userId: string, id: string) {
 export async function getDailyMacroSummary(userId: string, date: Date) {
   const logs = await listFoodLogs(userId, date);
   return computeMacroSummary(logs);
+}
+
+/**
+ * Full day view: the logs, their macro summary, the caller's targets and the
+ * progress of consumed calories against the corridor (null when the profile /
+ * weight is incomplete).
+ */
+export async function getDaySummary(userId: string, date: Date) {
+  const logs = await listFoodLogs(userId, date);
+  const targets = await getDailyTargets(userId);
+  return {
+    logs,
+    summary: computeMacroSummary(logs),
+    targets,
+    progress: targets ? computeDailyProgress(logs, targets) : null,
+  };
 }

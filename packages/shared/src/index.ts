@@ -10,3 +10,4 @@ export * from "./menu-generation";
 export * from "./personal-record-calc";
 export * from "./workout-trend-calc";
 export * from "./nutrition-goals-calc";
+export * from "./daily-progress-calc";

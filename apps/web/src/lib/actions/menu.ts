@@ -2,17 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { requireUser as requireUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { buildMonthMenu, type MealType as GenMealType, type RecipeCandidate } from "@fuel/shared";
 import { mulberry32 } from "@fuel/shared";
 import { computeShoppingList, type ShoppingListIngredientInput } from "@fuel/shared";
 
-async function requireUserId(): Promise<string> {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
-  return session.user.id;
-}
 
 const DEFAULT_MEAL_SLOTS: GenMealType[] = ["BREAKFAST", "LUNCH", "DINNER"];
 const DEFAULT_COOLDOWN_DAYS = 3;

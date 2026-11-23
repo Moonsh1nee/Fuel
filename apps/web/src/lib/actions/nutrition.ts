@@ -2,19 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { computeMacroSummary } from "@fuel/shared";
-
-async function requireUserId(): Promise<string> {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
-  return session.user.id;
-}
-
-const mealTypeSchema = z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]);
+import { requireUser as requireUserId } from "@/lib/auth-helpers";
+import {
+  createFoodLog as createFoodLogService,
+  deleteFoodLog as deleteFoodLogService,
+  getDailyMacroSummary as getDailyMacroSummaryService,
+  listFoodLogs as listFoodLogsService,
+  listFoodLogsRange as listFoodLogsRangeService,
+} from "@/lib/services/food-log.service";
 
 // --- Nutrition plans ---
+
+const mealTypeSchema = z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]);
 
 const nutritionPlanSchema = z.object({
   name: z.string().min(1).max(150),
@@ -96,45 +96,21 @@ export async function deleteMealTemplate(id: string) {
   revalidatePath("/nutrition");
 }
 
-// --- Food log ---
-
-const foodLogSchema = z.object({
-  date: z.coerce.date(),
-  mealType: mealTypeSchema,
-  name: z.string().min(1).max(200),
-  calories: z.number().int().min(0).optional(),
-  protein: z.number().min(0).optional(),
-  carbs: z.number().min(0).optional(),
-  fat: z.number().min(0).optional(),
-  gramsLogged: z.number().min(0).optional(),
-  notes: z.string().max(500).optional(),
-});
+// --- Food log (delegates to the shared food-log service) ---
 
 export async function listFoodLogs(date: Date) {
   const userId = await requireUserId();
-  const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-
-  return prisma.foodLog.findMany({
-    where: { userId, date: { gte: start, lt: end } },
-    orderBy: { createdAt: "asc" },
-  });
+  return listFoodLogsService(userId, date);
 }
 
 export async function listFoodLogsRange(start: Date, end: Date) {
   const userId = await requireUserId();
-  return prisma.foodLog.findMany({
-    where: { userId, date: { gte: start, lt: end } },
-    orderBy: { date: "asc" },
-  });
+  return listFoodLogsRangeService(userId, start, end);
 }
 
 export async function createFoodLog(input: unknown) {
   const userId = await requireUserId();
-  const data = foodLogSchema.parse(input);
-  const log = await prisma.foodLog.create({ data: { ...data, userId } });
+  const log = await createFoodLogService(userId, input);
   revalidatePath("/nutrition");
   revalidatePath("/dashboard");
   return log;
@@ -142,12 +118,12 @@ export async function createFoodLog(input: unknown) {
 
 export async function deleteFoodLog(id: string) {
   const userId = await requireUserId();
-  await prisma.foodLog.deleteMany({ where: { id, userId } });
+  await deleteFoodLogService(userId, id);
   revalidatePath("/nutrition");
   revalidatePath("/dashboard");
 }
 
 export async function getDailyMacroSummary(date: Date) {
-  const logs = await listFoodLogs(date);
-  return computeMacroSummary(logs);
+  const userId = await requireUserId();
+  return getDailyMacroSummaryService(userId, date);
 }

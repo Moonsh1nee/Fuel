@@ -29,6 +29,7 @@ model User {
   workoutLogs        WorkoutLog[]
   exerciseTemplates  ExerciseTemplate[]
   personalRecords    PersonalRecord[]
+  apiTokens          ApiToken[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -383,4 +384,17 @@ model PersonalRecord {
 
   @@index([userId])
   @@index([exerciseTemplateId])
+}
+
+model ApiToken {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
 }

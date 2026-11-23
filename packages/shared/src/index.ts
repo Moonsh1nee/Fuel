@@ -9,3 +9,4 @@ export * from "./shopping-list-calc";
 export * from "./menu-generation";
 export * from "./personal-record-calc";
 export * from "./workout-trend-calc";
+export * from "./nutrition-goals-calc";

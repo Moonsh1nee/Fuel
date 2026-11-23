@@ -51,6 +51,7 @@ model User {
   apiTokens          ApiToken[]
   profile            UserProfile?
   weightLogs         WeightLog[]
+  aiEstimates        AiEstimate[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -452,4 +453,41 @@ model WeightLog {
   createdAt DateTime @default(now())
 
   @@index([userId, date])
+}
+
+model AiEstimate {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  String
+  model     String
+  createdAt DateTime @default(now())
+
+  items AiEstimateItem[]
+
+  @@index([userId, createdAt])
+}
+
+model AiEstimateItem {
+  id     String    @id @default(cuid())
+  estimateId String
+  estimate AiEstimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  name                 String
+  estimatedWeightGrams Float
+  confidence           String
+  // pending | confirmed | manual | rejected
+  status               String @default("pending")
+
+  resolvedCustomFoodId String?
+  resolvedBarcode      String?
+  resolvedCalories     Float?
+  resolvedProtein      Float?
+  resolvedCarbs        Float?
+  resolvedFat          Float?
+  resolvedAlcohol      Float?
+
+  createdAt DateTime @default(now())
+
+  @@index([estimateId])
 }

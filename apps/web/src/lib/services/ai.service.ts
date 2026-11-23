@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api/api-error";
 import { prisma } from "@/lib/prisma";
 import { AI_MODEL, getEstimator } from "@/lib/ai/estimator-factory";
 import { matchCandidates } from "@/lib/ai/food-matcher";
+import type { EstimateItem } from "@/lib/ai/estimate";
 import { searchOffFoods } from "@/lib/off-search";
 
 export interface ResolvedCandidate {
@@ -38,7 +39,49 @@ export async function estimateMeal(
 ): Promise<EstimateResponse> {
   const estimator = getEstimator(); // throws AI_NOT_CONFIGURED (503) if unset
   const recognized = await estimator.estimateMeal(imageBytes, mimeType);
+  return resolveAndPersist(userId, recognized.items);
+}
 
+export interface VideoFrame {
+  bytes: Buffer;
+  mimeType: string;
+}
+
+/**
+ * Video estimation: the client extracts a few frames and uploads them here.
+ * Each frame is estimated, and the frame with the most recognized components
+ * wins (a blurry opening frame typically yields fewer). Frames that fail are
+ * skipped rather than failing the whole request.
+ */
+export async function estimateMealFromFrames(
+  userId: string,
+  frames: VideoFrame[],
+): Promise<EstimateResponse> {
+  const estimator = getEstimator();
+
+  const results = await Promise.all(
+    frames.map((frame) =>
+      estimator
+        .estimateMeal(frame.bytes, frame.mimeType)
+        .catch(() => ({ items: [] as EstimateItem[] })),
+    ),
+  );
+
+  const best = results.reduce(
+    (current, candidate) => (candidate.items.length > current.items.length ? candidate : current),
+    { items: [] as EstimateItem[] },
+  );
+
+  if (best.items.length === 0) throw new ApiError(422, "NOTHING_RECOGNIZED");
+
+  return resolveAndPersist(userId, best.items);
+}
+
+/** Resolves recognized components to authoritative macros and persists the audit row. */
+async function resolveAndPersist(
+  userId: string,
+  recognized: EstimateItem[],
+): Promise<EstimateResponse> {
   const customFoods = await prisma.customFood.findMany({
     where: { userId },
     select: {
@@ -54,7 +97,7 @@ export async function estimateMeal(
 
   const items: ResolvedCandidate[] = [];
 
-  for (const item of recognized.items) {
+  for (const item of recognized) {
     const offResults = await searchOffFoods(item.name).catch(() => []);
     const match = matchCandidates(item.name, customFoods, offResults);
 

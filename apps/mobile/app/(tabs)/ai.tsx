@@ -11,13 +11,18 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as VideoThumbnails from "expo-video-thumbnails";
 import { describeApiError } from "@/lib/api";
 import type { AiCandidate } from "@/lib/api";
-import { useAiEstimate, useConfirmEstimate } from "@/lib/queries";
+import { useAiEstimate, useAiEstimateFrames, useConfirmEstimate } from "@/lib/queries";
+
+const VIDEO_FRAME_TIMES_MS = [500, 2000, 4000];
 
 export default function AiScreen() {
   const estimate = useAiEstimate();
+  const estimateFrames = useAiEstimateFrames();
   const confirm = useConfirmEstimate();
+  const busy = estimate.isPending || estimateFrames.isPending;
 
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [estimateId, setEstimateId] = useState<string | null>(null);
@@ -64,6 +69,52 @@ export default function AiScreen() {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
 
+  async function pickVideoAndEstimate() {
+    setStatus(null);
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setStatus("Нужен доступ к галерее");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["videos"],
+      quality: 0.6,
+    });
+    if (result.canceled || !result.assets[0]) return;
+
+    const videoUri = result.assets[0].uri;
+    setItems([]);
+    setEstimateId(null);
+    setStatus("Извлекаю кадры из видео…");
+
+    try {
+      const frames = [];
+      for (const time of VIDEO_FRAME_TIMES_MS) {
+        try {
+          const thumb = await VideoThumbnails.getThumbnailAsync(videoUri, { time, quality: 0.7 });
+          frames.push({ uri: thumb.uri, name: `frame-${time}.jpg`, type: "image/jpeg" });
+        } catch {
+          // A short clip may have no frame at a given timestamp - skip it.
+        }
+      }
+
+      if (frames.length === 0) {
+        setStatus("Не удалось извлечь кадры из видео");
+        return;
+      }
+
+      setPreviewUri(frames[0].uri);
+      setStatus(`Отправляю ${frames.length} кадров…`);
+      const data = await estimateFrames.mutateAsync(frames);
+      setEstimateId(data.estimateId);
+      setItems(data.items);
+      setStatus(`Распознано ${data.items.length} компонентов. Проверь граммы и подтверди.`);
+    } catch (error) {
+      setStatus(describeApiError(error));
+    }
+  }
+
   async function submit() {
     if (!estimateId || items.length === 0) return;
     setStatus(null);
@@ -101,21 +152,30 @@ export default function AiScreen() {
       {previewUri && <Image source={{ uri: previewUri }} style={styles.preview} />}
 
       <View style={styles.row}>
-        <Pressable style={styles.button} onPress={() => pickAndEstimate(true)} disabled={estimate.isPending}>
+        <Pressable style={styles.button} onPress={() => pickAndEstimate(true)} disabled={busy}>
           <Ionicons name="camera" size={18} color="#fff" />
           <Text style={styles.buttonText}>Снять</Text>
         </Pressable>
         <Pressable
           style={[styles.button, styles.buttonSecondary]}
           onPress={() => pickAndEstimate(false)}
-          disabled={estimate.isPending}
+          disabled={busy}
         >
           <Ionicons name="images" size={18} color="#f4f6f8" />
-          <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Из галереи</Text>
+          <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Фото</Text>
         </Pressable>
       </View>
 
-      {estimate.isPending && (
+      <Pressable
+        style={[styles.button, styles.buttonSecondary]}
+        onPress={pickVideoAndEstimate}
+        disabled={busy}
+      >
+        <Ionicons name="videocam" size={18} color="#f4f6f8" />
+        <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Видео (3 кадра)</Text>
+      </Pressable>
+
+      {busy && (
         <View style={styles.busyRow}>
           <ActivityIndicator color="#2f7dff" />
           <Text style={styles.hint}>Распознаю…</Text>

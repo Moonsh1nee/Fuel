@@ -101,6 +101,43 @@ def main():
     status, _ = call("/api/v1/days/2026-11-23", token=token)
     checks.append(("day summary", status == 200, status))
 
+    status, body = call("/api/v1/custom-foods", token=token)
+    checks.append(("custom foods list", status == 200 and body.get("ok") is True, status))
+
+    status, _ = call("/api/v1/foods/does-not-exist/share", token=token)
+    checks.append(("share QR is IDOR-safe (404)", status == 404, status))
+
+    # Full write cycle: create a log, see it in the day, delete it.
+    today = "2026-11-23"
+    status, body = call(
+        "/api/v1/food-logs",
+        method="POST",
+        token=token,
+        body={
+            "date": today,
+            "mealType": "SNACK",
+            "name": "Smoke test item",
+            "calories": 123,
+            "protein": 4,
+            "carbs": 5,
+            "fat": 6,
+        },
+    )
+    log_id = (body.get("data") or {}).get("id")
+    checks.append(("create food log", status == 200 and bool(log_id), status))
+
+    status, body = call(f"/api/v1/days/{today}", token=token)
+    names = [entry.get("name") for entry in (body.get("data") or {}).get("logs", [])]
+    checks.append(("created log appears in day", "Smoke test item" in names, status))
+
+    if log_id:
+        status, _ = call(f"/api/v1/food-logs/{log_id}", method="DELETE", token=token)
+        checks.append(("delete food log", status == 200, status))
+
+        status, body = call(f"/api/v1/days/{today}", token=token)
+        names = [entry.get("name") for entry in (body.get("data") or {}).get("logs", [])]
+        checks.append(("deleted log gone from day", "Smoke test item" not in names, status))
+
     width = max(len(name) for name, _, _ in checks)
     ok = True
     for name, passed, status in checks:

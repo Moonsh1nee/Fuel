@@ -174,6 +174,23 @@ export function useAiEstimate() {
   });
 }
 
+/** Video path: several extracted frames uploaded as repeated "frames" fields. */
+export function useAiEstimateFrames() {
+  return useMutation({
+    mutationFn: async (frames: Array<{ uri: string; name: string; type: string }>) => {
+      const form = new FormData();
+      for (const frame of frames) {
+        form.append("frames", { uri: frame.uri, name: frame.name, type: frame.type } as unknown as Blob);
+      }
+      const response = await api.post<ApiEnvelope<AiEstimate>>("/ai/estimate", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 120_000,
+      });
+      return unwrap(response.data);
+    },
+  });
+}
+
 export function useConfirmEstimate() {
   const queryClient = useQueryClient();
   return useMutation({

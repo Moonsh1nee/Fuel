@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { deleteCustomFood } from "@/lib/actions/custom-foods";
+import { ShareQrButton } from "@/components/nutrition/ShareQrButton";
 
 export interface CustomFoodItem {
   id: string;
@@ -64,6 +65,7 @@ export function CustomFoodsList({
                 {food.alcoholPer100g ? ` · Алк ${food.alcoholPer100g}` : ""}
               </span>
             </div>
+            <ShareQrButton foodId={food.id} />
             <Button
               type="button"
               variant="ghost"

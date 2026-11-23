@@ -66,8 +66,12 @@ async function main() {
 
     const delegateName = model.charAt(0).toLowerCase() + model.slice(1);
     const mapped = rows.map(mapRow);
-    // Dynamic model access; tsx runs it, next build only typechecks literally.
-    await (prisma as any)[delegateName].createMany({ data: mapped });
+    // Dynamic model access. Prisma has no public dynamic-delegate type, so
+    // narrow through `unknown` to a minimal structural interface rather than
+    // using `any` (keeps the linter and build typecheck clean).
+    type CreateManyDelegate = { createMany: (args: { data: Row[] }) => Promise<unknown> };
+    const delegates = prisma as unknown as Record<string, CreateManyDelegate>;
+    await delegates[delegateName].createMany({ data: mapped });
     console.log(`${model}: imported ${rows.length}`);
   }
 }

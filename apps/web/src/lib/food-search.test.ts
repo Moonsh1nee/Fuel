@@ -21,6 +21,7 @@ describe("normalizeOffProduct", () => {
       proteinPer100g: 0.5,
       carbsPer100g: 6.5,
       fatPer100g: 1.5,
+      alcoholPer100g: null,
     });
   });
 
@@ -38,7 +39,16 @@ describe("normalizeOffProduct", () => {
       proteinPer100g: null,
       carbsPer100g: null,
       fatPer100g: null,
+      alcoholPer100g: null,
     });
+  });
+
+  it("maps alcohol_100g from OFF", () => {
+    const result = normalizeOffProduct({
+      product_name: "Водка",
+      nutriments: { "energy-kcal_100g": 231, alcohol_100g: 33 },
+    });
+    expect(result?.alcoholPer100g).toBe(33);
   });
 });
 

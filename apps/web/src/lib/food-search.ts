@@ -11,6 +11,7 @@ export interface OffProduct {
     proteins_100g?: number;
     carbohydrates_100g?: number;
     fat_100g?: number;
+    alcohol_100g?: number;
   };
 }
 
@@ -21,6 +22,8 @@ export interface NormalizedFood {
   proteinPer100g: number | null;
   carbsPer100g: number | null;
   fatPer100g: number | null;
+  /** Optional 4th macro; present when the source knows about alcohol. */
+  alcoholPer100g?: number | null;
 }
 
 export function normalizeOffProduct(product: OffProduct): NormalizedFood | null {
@@ -35,6 +38,7 @@ export function normalizeOffProduct(product: OffProduct): NormalizedFood | null 
     proteinPer100g: nutriments.proteins_100g ?? null,
     carbsPer100g: nutriments.carbohydrates_100g ?? null,
     fatPer100g: nutriments.fat_100g ?? null,
+    alcoholPer100g: nutriments.alcohol_100g ?? null,
   };
 }
 

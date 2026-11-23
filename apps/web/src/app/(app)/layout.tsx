@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Sidebar } from "@/components/nav/Sidebar";
-import { MobileNav } from "@/components/nav/MobileNav";
+import { BottomNav } from "@/components/nav/BottomNav";
 import { UserMenu } from "@/components/nav/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -24,17 +24,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-full flex-1">
       <Sidebar />
       <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
-          <MobileNav />
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-background/90 px-4 py-3 backdrop-blur sm:px-6">
+          <span className="flex items-center gap-2 md:hidden">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-fuel text-sm font-bold text-fuel-foreground">
+              F
+            </span>
+            <span className="text-sm font-semibold">Fuel</span>
+          </span>
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
             <UserMenu name={user?.name ?? null} email={user?.email ?? session.user.email ?? ""} />
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 sm:p-6">
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-6">
           {children}
         </main>
       </div>
+      <BottomNav />
     </div>
   );
 }

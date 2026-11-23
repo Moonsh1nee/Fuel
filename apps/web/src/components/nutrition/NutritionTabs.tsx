@@ -27,7 +27,7 @@ export function NutritionTabs({ goalsData }: { goalsData: GoalsData }) {
         <TabsTrigger value="plans">Планы</TabsTrigger>
       </TabsList>
       <TabsContent value="log">
-        <FoodLogSection />
+        <FoodLogSection targets={goalsData.targets} />
       </TabsContent>
       <TabsContent value="ai">
         <AiPhotoCard />

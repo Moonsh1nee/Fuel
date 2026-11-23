@@ -52,7 +52,12 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
     return customFoods.filter((f) => f.name.toLowerCase().includes(q));
   }, [customFoods, query]);
 
-  const referenceMatches = useMemo(() => searchReferenceFoods(query, 6), [query]);
+  // Only suggest staples once the person starts typing: an always-open list
+  // pushed the form down and made the screen feel busy.
+  const referenceMatches = useMemo(
+    () => (query.trim().length >= 2 ? searchReferenceFoods(query, 6) : []),
+    [query],
+  );
 
   const search = () => {
     if (!query.trim()) return;
@@ -131,7 +136,7 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
                   key={food.name}
                   type="button"
                   onClick={() => select(referenceToFood(food))}
-                  className="flex w-full items-baseline justify-between gap-3 border-b border-border px-3 py-2 text-left text-sm last:border-0 hover:bg-muted"
+                  className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left text-sm last:border-0 hover:bg-muted sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
                 >
                   <span className="font-medium">{food.name}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">

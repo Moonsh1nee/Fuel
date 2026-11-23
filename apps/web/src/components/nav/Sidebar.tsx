@@ -19,7 +19,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
               isActive
-                ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                ? "bg-fuel/15 text-foreground shadow-[inset_2px_0_0_0_var(--fuel)]"
                 : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             }`}
           >
@@ -36,7 +36,7 @@ export function Sidebar() {
   return (
     <aside className="hidden w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 md:flex">
       <div className="mb-6 flex items-center gap-2 px-1">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fuel text-sm font-bold text-fuel-foreground">
           F
         </span>
         <span className="text-sm font-semibold text-sidebar-foreground">Fuel</span>

@@ -16,7 +16,12 @@
   --success: #16a34a;
   --danger: #dc2626;
   --warning: #d97706;
-  --background: oklch(1 0 0);
+  /* Brand accent — fuel/energy. Used sparingly: logo, active indicator. */
+  --fuel: #e8a33d;
+  --fuel-foreground: #1a1205;
+  --corridor: #16a34a;
+  --corridor-soft: color-mix(in oklab, var(--corridor) 18%, transparent);
+  --background: #f6f7f9;
   --foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
@@ -60,6 +65,10 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+  --color-fuel: var(--fuel);
+  --color-fuel-foreground: var(--fuel-foreground);
+  --color-corridor: var(--corridor);
+  --color-corridor-soft: var(--corridor-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
@@ -98,7 +107,7 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
+  --background: #0f1318;
   --foreground: oklch(0.985 0 0);
   --card: #16181d;
   --card-foreground: #f2f3f5;
@@ -117,6 +126,10 @@
   --success: #22c55e;
   --danger: #f87171;
   --warning: #fbbf24;
+  --fuel: #f0b455;
+  --fuel-foreground: #1a1205;
+  --corridor: #22c55e;
+  --corridor-soft: color-mix(in oklab, var(--corridor) 22%, transparent);
   --destructive: oklch(0.704 0.191 22.216);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -144,6 +157,8 @@
 
 body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  /* Numbers in this app are read at a glance; keep them from jittering. */
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {

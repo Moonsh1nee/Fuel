@@ -157,6 +157,7 @@ model FoodLog {
   carbs       Float?
   fat         Float?
   gramsLogged Float?
+  alcoholGrams Float?
   notes       String?
 
   sourceId String? @unique
@@ -180,6 +181,7 @@ model CustomFood {
   proteinPer100g  Float?
   carbsPer100g    Float?
   fatPer100g      Float?
+  alcoholPer100g  Float?
 
   components CustomFoodComponent[]
 
@@ -200,6 +202,7 @@ model CustomFoodComponent {
   proteinPer100g  Float?
   carbsPer100g    Float?
   fatPer100g      Float?
+  alcoholPer100g  Float?
 
   @@index([customFoodId])
 }
@@ -228,6 +231,7 @@ model Recipe {
   proteinPerServing  Float?
   carbsPerServing    Float?
   fatPerServing      Float?
+  alcoholPerServing  Float?
 
   ingredients RecipeIngredient[]
   menuEntries MenuEntry[]
@@ -253,6 +257,7 @@ model RecipeIngredient {
   proteinPer100g  Float?
   carbsPer100g    Float?
   fatPer100g      Float?
+  alcoholPer100g  Float?
 
   @@index([recipeId])
 }

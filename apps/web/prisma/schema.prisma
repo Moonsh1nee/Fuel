@@ -6,6 +6,25 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  VERY_ACTIVE
+  EXTRA
+}
+
+enum GoalType {
+  LOSE
+  MAINTAIN
+  GAIN
+}
+
 // --- Auth.js models (credentials only) ---
 
 model User {
@@ -30,6 +49,8 @@ model User {
   exerciseTemplates  ExerciseTemplate[]
   personalRecords    PersonalRecord[]
   apiTokens          ApiToken[]
+  profile            UserProfile?
+  weightLogs         WeightLog[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -397,4 +418,33 @@ model ApiToken {
   createdAt  DateTime @default(now())
 
   @@index([userId])
+}
+
+model UserProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  sex               Sex
+  birthDate         DateTime
+  heightCm          Float
+  activityLevel     ActivityLevel
+  goalType          GoalType
+  goalRateKgPerWeek Float         @default(0.5)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WeightLog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  date     DateTime
+  weightKg Float
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
 }

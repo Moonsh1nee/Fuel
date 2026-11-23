@@ -1,15 +1,8 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { ApiError } from "@/lib/api/api-error";
 
-/** Error carrying an explicit HTTP status for the API layer. */
-export class ApiError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export { ApiError };
 
 /**
  * Uniform wrapper for /api/v1 route handlers: turns thrown errors into a

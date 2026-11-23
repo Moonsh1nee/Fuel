@@ -1,0 +1,183 @@
+import { z } from "zod";
+import { scaleMacrosByGrams, type MacrosPer100g } from "@fuel/shared";
+import { ApiError } from "@/lib/api/api-error";
+import { prisma } from "@/lib/prisma";
+import { AI_MODEL, getEstimator } from "@/lib/ai/estimator-factory";
+import { matchCandidates } from "@/lib/ai/food-matcher";
+import { searchOffFoods } from "@/lib/off-search";
+
+export interface ResolvedCandidate {
+  name: string;
+  estimatedWeightGrams: number;
+  confidence: "high" | "medium" | "low";
+  status: "matched" | "manual";
+  customFoodId?: string;
+  barcode?: string;
+  per100g: MacrosPer100g | null;
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  alcohol?: number;
+}
+
+export interface EstimateResponse {
+  estimateId: string;
+  items: ResolvedCandidate[];
+}
+
+/**
+ * Recognizes the meal via the vision model, then resolves each component
+ * against the user's foods / Open Food Facts for authoritative macros. Every
+ * result is persisted (AiEstimate + items) for later confirmation and auditing.
+ */
+export async function estimateMeal(
+  userId: string,
+  imageBytes: Buffer,
+  mimeType: string,
+): Promise<EstimateResponse> {
+  const estimator = getEstimator(); // throws AI_NOT_CONFIGURED (503) if unset
+  const recognized = await estimator.estimateMeal(imageBytes, mimeType);
+
+  const customFoods = await prisma.customFood.findMany({
+    where: { userId },
+    select: {
+      id: true,
+      name: true,
+      caloriesPer100g: true,
+      proteinPer100g: true,
+      carbsPer100g: true,
+      fatPer100g: true,
+      alcoholPer100g: true,
+    },
+  });
+
+  const items: ResolvedCandidate[] = [];
+
+  for (const item of recognized.items) {
+    const offResults = await searchOffFoods(item.name).catch(() => []);
+    const match = matchCandidates(item.name, customFoods, offResults);
+
+    let per100g: MacrosPer100g | null = null;
+    let customFoodId: string | undefined;
+    let barcode: string | undefined;
+
+    if (match.customFoodId) {
+      const food = customFoods.find((f) => f.id === match.customFoodId);
+      if (food) {
+        per100g = {
+          caloriesPer100g: food.caloriesPer100g,
+          proteinPer100g: food.proteinPer100g,
+          carbsPer100g: food.carbsPer100g,
+          fatPer100g: food.fatPer100g,
+          alcoholPer100g: food.alcoholPer100g,
+        };
+        customFoodId = food.id;
+      }
+    } else if (match.offFood) {
+      const food = match.offFood;
+      per100g = {
+        caloriesPer100g: food.caloriesPer100g,
+        proteinPer100g: food.proteinPer100g,
+        carbsPer100g: food.carbsPer100g,
+        fatPer100g: food.fatPer100g,
+        alcoholPer100g: food.alcoholPer100g ?? null,
+      };
+      barcode = food.barcode ?? undefined;
+    }
+
+    const scaled = per100g ? scaleMacrosByGrams(per100g, item.estimatedWeightGrams) : null;
+
+    items.push({
+      name: item.name,
+      estimatedWeightGrams: item.estimatedWeightGrams,
+      confidence: item.confidence,
+      status: match.status,
+      customFoodId,
+      barcode,
+      per100g,
+      calories: scaled?.calories ?? undefined,
+      protein: scaled?.protein ?? undefined,
+      carbs: scaled?.carbs ?? undefined,
+      fat: scaled?.fat ?? undefined,
+      alcohol: scaled?.alcohol ?? undefined,
+    });
+  }
+
+  const estimate = await prisma.aiEstimate.create({
+    data: {
+      userId,
+      provider: "claude",
+      model: AI_MODEL,
+      items: {
+        create: items.map((item) => ({
+          name: item.name,
+          estimatedWeightGrams: item.estimatedWeightGrams,
+          confidence: item.confidence,
+          status: item.status === "matched" ? "pending" : "manual",
+          resolvedCustomFoodId: item.customFoodId ?? null,
+          resolvedBarcode: item.barcode ?? null,
+          resolvedCalories: item.calories ?? null,
+          resolvedProtein: item.protein ?? null,
+          resolvedCarbs: item.carbs ?? null,
+          resolvedFat: item.fat ?? null,
+          resolvedAlcohol: item.alcohol ?? null,
+        })),
+      },
+    },
+  });
+
+  return { estimateId: estimate.id, items };
+}
+
+export const confirmItemSchema = z.object({
+  name: z.string().min(1).max(200),
+  grams: z.number().positive(),
+  calories: z.number().int().min(0).optional(),
+  protein: z.number().min(0).optional(),
+  carbs: z.number().min(0).optional(),
+  fat: z.number().min(0).optional(),
+  alcohol: z.number().min(0).optional(),
+});
+
+export const confirmEstimateSchema = z.object({
+  mealType: z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]).default("SNACK"),
+  items: z.array(confirmItemSchema).min(1),
+});
+
+/**
+ * Writes the confirmed (and possibly user-edited) candidates as FoodLog rows
+ * and marks the audit estimate as confirmed. Only the caller's own estimate
+ * can be confirmed (IDOR-safe).
+ */
+export async function confirmEstimate(userId: string, estimateId: string, input: unknown) {
+  const { mealType, items } = confirmEstimateSchema.parse(input);
+
+  const estimate = await prisma.aiEstimate.findFirst({ where: { id: estimateId, userId } });
+  if (!estimate) throw new ApiError(404, "ESTIMATE_NOT_FOUND");
+
+  const date = new Date();
+
+  const logs = await prisma.$transaction(
+    items.map((item) =>
+      prisma.foodLog.create({
+        data: {
+          userId,
+          date,
+          mealType,
+          name: item.name,
+          gramsLogged: item.grams,
+          calories: item.calories,
+          protein: item.protein,
+          carbs: item.carbs,
+          fat: item.fat,
+          alcoholGrams: item.alcohol,
+        },
+      }),
+    ),
+  );
+
+  await prisma.aiEstimateItem.updateMany({ where: { estimateId }, data: { status: "confirmed" } });
+
+  return { created: logs.length };
+}

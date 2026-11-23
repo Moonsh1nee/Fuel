@@ -22,6 +22,7 @@ describe("computeCompositeMacros", () => {
       proteinPer100g: 3.5,
       carbsPer100g: 4.9,
       fatPer100g: 1.1,
+      alcoholPer100g: null,
     });
   });
 
@@ -37,6 +38,7 @@ describe("computeCompositeMacros", () => {
       proteinPer100g: 2,
       carbsPer100g: 10,
       fatPer100g: 3,
+      alcoholPer100g: null,
     });
   });
 
@@ -48,6 +50,7 @@ describe("computeCompositeMacros", () => {
       proteinPer100g: null,
       carbsPer100g: null,
       fatPer100g: null,
+      alcoholPer100g: null,
     });
   });
 
@@ -71,5 +74,23 @@ describe("computeCompositeMacros", () => {
     expect(result.totalGrams).toBe(310);
     expect(result.per100g.caloriesPer100g).not.toBeNull();
     expect(result.per100g.carbsPer100g).toBeGreaterThan(4.9); // sugar pulls carbs up vs coffee+milk alone
+  });
+
+  it("tracks alcohol additively and never recomputes calories from it", () => {
+    // Vodka (40% ABV ~ 33 g alcohol / 100 g) + juice: a single composite "cocktail".
+    const vodka: CompositeComponentInput = {
+      grams: 50,
+      per100g: { caloriesPer100g: 231, proteinPer100g: 0, carbsPer100g: 0, fatPer100g: 0, alcoholPer100g: 33 },
+    };
+    const juice: CompositeComponentInput = {
+      grams: 150,
+      per100g: { caloriesPer100g: 45, proteinPer100g: 0.5, carbsPer100g: 10, fatPer100g: 0.1 },
+    };
+    const result = computeCompositeMacros([vodka, juice]);
+    // alcohol absolute: 33 * 0.5 = 16.5 g over 200 g -> 8.25 -> 8.3 / 100 g
+    expect(result.per100g.alcoholPer100g).toBe(8.3);
+    // calories come from the components (115.5 + 67.5 = 183 over 200 g -> 92), NOT from
+    // a 4*protein + 4*carbs + 9*fat + 7*alcohol recomputation.
+    expect(result.per100g.caloriesPer100g).toBe(92);
   });
 });

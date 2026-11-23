@@ -13,6 +13,7 @@ describe("computeMacroSummary", () => {
       totalProtein: 60,
       totalCarbs: 80,
       totalFat: 25,
+      totalAlcohol: 0,
       entriesCount: 2,
     });
   });
@@ -24,6 +25,15 @@ describe("computeMacroSummary", () => {
     expect(summary.totalProtein).toBe(0);
     expect(summary.totalCarbs).toBe(0);
     expect(summary.totalFat).toBe(0);
+    expect(summary.totalAlcohol).toBe(0);
+  });
+
+  it("sums alcohol as a 4th macro", () => {
+    const summary = computeMacroSummary([
+      { calories: 500, protein: 0, carbs: 0, fat: 0, alcohol: 20 },
+      { calories: 300, protein: 0, carbs: 0, fat: 0, alcohol: null },
+    ]);
+    expect(summary.totalAlcohol).toBe(20);
   });
 
   it("returns zeroed summary for an empty entry list", () => {
@@ -32,6 +42,7 @@ describe("computeMacroSummary", () => {
       totalProtein: 0,
       totalCarbs: 0,
       totalFat: 0,
+      totalAlcohol: 0,
       entriesCount: 0,
     });
   });

@@ -15,6 +15,7 @@ describe("scaleMacrosByGrams", () => {
       protein: 3.5,
       carbs: 4.9,
       fat: 1.2,
+      alcohol: null,
     });
   });
 
@@ -24,6 +25,7 @@ describe("scaleMacrosByGrams", () => {
       protein: 1.8, // 3.5 * 0.5 = 1.75 -> rounds to 1.8
       carbs: 2.5, // 4.9 * 0.5 = 2.45 -> rounds to 2.5
       fat: 0.6,
+      alcohol: null,
     });
   });
 
@@ -33,6 +35,7 @@ describe("scaleMacrosByGrams", () => {
       protein: 8.8, // 3.5 * 2.5 = 8.75 -> rounds to 8.8
       carbs: 12.3, // 4.9 * 2.5 = 12.25 -> rounds to 12.3
       fat: 3,
+      alcohol: null,
     });
   });
 
@@ -42,6 +45,7 @@ describe("scaleMacrosByGrams", () => {
       protein: 0,
       carbs: 0,
       fat: 0,
+      alcohol: null,
     });
   });
 
@@ -57,6 +61,7 @@ describe("scaleMacrosByGrams", () => {
       protein: null,
       carbs: null,
       fat: null,
+      alcohol: null,
     });
   });
 
@@ -64,5 +69,17 @@ describe("scaleMacrosByGrams", () => {
     const result = scaleMacrosByGrams(COFFEE, 137);
     expect(Number.isInteger(result.calories)).toBe(true);
     expect(result.protein).toBe(4.8); // 3.5 * 1.37 = 4.795 -> rounds to 4.8
+  });
+
+  it("scales alcohol grams like any other macro", () => {
+    const beer: MacrosPer100g = {
+      caloriesPer100g: 43,
+      proteinPer100g: 0.5,
+      carbsPer100g: 3.6,
+      fatPer100g: 0,
+      alcoholPer100g: 3.9,
+    };
+    // 3.9 g / 100g * 500g = 19.5 g
+    expect(scaleMacrosByGrams(beer, 500).alcohol).toBe(19.5);
   });
 });

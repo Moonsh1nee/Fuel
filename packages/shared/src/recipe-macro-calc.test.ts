@@ -19,6 +19,7 @@ describe("computeRecipeMacrosPerServing", () => {
       protein: null,
       carbs: null,
       fat: null,
+      alcohol: null,
     });
   });
 
@@ -28,12 +29,14 @@ describe("computeRecipeMacrosPerServing", () => {
       protein: null,
       carbs: null,
       fat: null,
+      alcohol: null,
     });
     expect(computeRecipeMacrosPerServing([CHICKEN], -2)).toEqual({
       calories: null,
       protein: null,
       carbs: null,
       fat: null,
+      alcohol: null,
     });
   });
 
@@ -56,6 +59,7 @@ describe("computeRecipeMacrosPerServing", () => {
       protein: 24.6, // 98.4/4 = 24.6
       carbs: 14,
       fat: 2.9, // 11.4/4 = 2.85 -> rounds to 2.9
+      alcohol: null,
     });
   });
 

@@ -3,6 +3,8 @@ export interface MacrosPer100g {
   proteinPer100g: number | null;
   carbsPer100g: number | null;
   fatPer100g: number | null;
+  /** Optional 4th macro (alcohol, 7 kcal/g). Absent means "not tracked". */
+  alcoholPer100g?: number | null;
 }
 
 export interface ScaledMacros {
@@ -10,12 +12,13 @@ export interface ScaledMacros {
   protein: number | null;
   carbs: number | null;
   fat: number | null;
+  alcohol: number | null;
 }
 
 /**
  * Scales per-100g macro values by the actual grams eaten. Calories round to
- * a whole number (matches FoodLog.calories: Int?); protein/carbs/fat round
- * to 1 decimal (matches the Float? fields) to avoid ugly floating-point
+ * a whole number (matches FoodLog.calories: Int?); protein/carbs/fat/alcohol
+ * round to 1 decimal (matches the Float? fields) to avoid ugly floating-point
  * tails like 12.000000000000002.
  */
 export function scaleMacrosByGrams(per100g: MacrosPer100g, grams: number): ScaledMacros {
@@ -28,6 +31,7 @@ export function scaleMacrosByGrams(per100g: MacrosPer100g, grams: number): Scale
     protein: scaleDecimal(per100g.proteinPer100g),
     carbs: scaleDecimal(per100g.carbsPer100g),
     fat: scaleDecimal(per100g.fatPer100g),
+    alcohol: scaleDecimal(per100g.alcoholPer100g ?? null),
   };
 }
 
@@ -36,6 +40,7 @@ export interface AbsoluteMacros {
   protein: number;
   carbs: number;
   fat: number;
+  alcohol: number;
 }
 
 /**
@@ -53,8 +58,9 @@ export function sumAbsoluteMacros(components: { grams: number; per100g: MacrosPe
         protein: acc.protein + (scaled.protein ?? 0),
         carbs: acc.carbs + (scaled.carbs ?? 0),
         fat: acc.fat + (scaled.fat ?? 0),
+        alcohol: acc.alcohol + (scaled.alcohol ?? 0),
       };
     },
-    { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    { calories: 0, protein: 0, carbs: 0, fat: 0, alcohol: 0 },
   );
 }

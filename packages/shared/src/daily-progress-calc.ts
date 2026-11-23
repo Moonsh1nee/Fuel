@@ -11,6 +11,7 @@ export interface DailyProgress {
   consumedProtein: number;
   consumedCarbs: number;
   consumedFat: number;
+  consumedAlcohol: number;
   /** True when consumed calories sit inside [lowerBound, upperBound]. */
   withinBounds: boolean;
   targetCalories: number;
@@ -35,12 +36,14 @@ export function computeDailyProgress(
   let consumedProtein = 0;
   let consumedCarbs = 0;
   let consumedFat = 0;
+  let consumedAlcohol = 0;
 
   for (const entry of entries) {
     consumedCalories += entry.calories ?? 0;
     consumedProtein += entry.protein ?? 0;
     consumedCarbs += entry.carbs ?? 0;
     consumedFat += entry.fat ?? 0;
+    consumedAlcohol += entry.alcohol ?? 0;
   }
 
   return {
@@ -48,6 +51,7 @@ export function computeDailyProgress(
     consumedProtein,
     consumedCarbs,
     consumedFat,
+    consumedAlcohol,
     withinBounds: consumedCalories >= targets.lowerBound && consumedCalories <= targets.upperBound,
     targetCalories: targets.targetCalories,
     lowerBound: targets.lowerBound,

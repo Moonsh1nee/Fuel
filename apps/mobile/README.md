@@ -38,6 +38,5 @@ pnpm exec expo export --platform android --output-dir dist-check   # прове�
 ## Ограничения v1
 
 - Дистрибуция — Expo Go / EAS dev-build. Публикация в App Store и Google Play
-  (аккаунт-удаление, privacy policy, Sign in with Apple) вне текущего объёма.
-- Вход только email+пароль: OAuth-провайдер веба (GetGrip) в мобильном клиенте
-  не подключён.
+  (аккаунт-удаление, privacy policy, подпись сборок) вне текущего объёма.
+- Вход только email+пароль: OAuth-провайдеров в проекте нет.

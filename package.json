@@ -4,6 +4,12 @@
   "private": true,
   "packageManager": "pnpm@10.33.0",
   "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "db:up": "docker compose up -d postgres redis",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && node scripts/bootstrap.mjs",
+    "db:push": "pnpm --filter @fuel/web exec prisma migrate deploy && pnpm --filter @fuel/web exec prisma generate",
+    "db:seed": "pnpm --filter @fuel/web run db:seed",
     "dev:web": "pnpm --filter @fuel/web dev",
     "dev:mobile": "pnpm --filter @fuel/mobile start",
     "build": "pnpm --filter @fuel/web build",

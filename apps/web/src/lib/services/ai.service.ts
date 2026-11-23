@@ -2,7 +2,7 @@ import { z } from "zod";
 import { scaleMacrosByGrams, type MacrosPer100g } from "@fuel/shared";
 import { ApiError } from "@/lib/api/api-error";
 import { prisma } from "@/lib/prisma";
-import { AI_MODEL, getEstimator } from "@/lib/ai/estimator-factory";
+import { describeProvider, getEstimator } from "@/lib/ai/estimator-factory";
 import { matchCandidates } from "@/lib/ai/food-matcher";
 import type { EstimateItem } from "@/lib/ai/estimate";
 import { searchOffFoods } from "@/lib/off-search";
@@ -150,8 +150,8 @@ async function resolveAndPersist(
   const estimate = await prisma.aiEstimate.create({
     data: {
       userId,
-      provider: "claude",
-      model: AI_MODEL,
+      provider: describeProvider().provider,
+      model: describeProvider().model,
       items: {
         create: items.map((item) => ({
           name: item.name,

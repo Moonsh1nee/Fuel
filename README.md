@@ -44,15 +44,23 @@ scripts         smoke-api.py — проверка API по живому серв
 
 ## Быстрый старт
 
+Всё поднимается локально, сервер не нужен:
+
 ```bash
 pnpm install
-docker compose up -d                 # Postgres + Redis
-cd apps/web
-cp .env.example .env                 # DATABASE_URL, AUTH_SECRET
-pnpm exec prisma migrate deploy
-pnpm exec prisma generate
-pnpm run db:seed                     # demo@fuel.local / demo12345
-cd ../.. && pnpm dev:web             # http://localhost:3001
+pnpm bootstrap        # .env + Postgres в Docker + миграции + клиент + демо-данные
+pnpm dev:web          # http://localhost:3001 — demo@fuel.local / demo12345
+```
+
+`pnpm bootstrap` идемпотентен: повторный запуск ничего не ломает. Если Docker нет — скрипт скажет, что делать; можно поднять PostgreSQL 16 самому, прописать `DATABASE_URL` в `apps/web/.env` и выполнить `pnpm db:push`.
+
+Остальные команды:
+
+```bash
+pnpm db:up            # только Postgres + Redis
+pnpm db:down          # остановить контейнеры
+pnpm db:reset         # снести базу и поднять заново
+pnpm db:seed          # пересоздать демо-данные
 ```
 
 Мобильное приложение:
@@ -63,7 +71,7 @@ cp .env.example .env                 # EXPO_PUBLIC_API_URL
 pnpm start                           # Expo Go / dev build
 ```
 
-Для телефона укажи LAN-адрес машины, а не `localhost`.
+Для телефона укажи LAN-адрес машины (`http://192.168.x.x:3001`), а не `localhost`.
 
 ## API
 
@@ -106,9 +114,25 @@ py -3 scripts/smoke-api.py           # API по живому серверу (н�
 | `DATABASE_URL` | да | PostgreSQL |
 | `AUTH_SECRET` | да | подпись сессий Auth.js |
 | `AUTH_URL` | да (прод) | публичный адрес |
-| `ANTHROPIC_API_KEY` | нет | без него AI отвечает 503, остальное работает |
-| `ANTHROPIC_MODEL` | нет | по умолчанию `claude-haiku-4-5` |
-| `REDIS_URL` | нет | зарезервировано под общий rate-limit/кэш |
+| `POLZA_API_KEY` | нет | AI через polza.ai (основной провайдер) |
+| `POLZA_MODEL` | нет | по умолчанию `openai/gpt-6-luna` |
+| `POLZA_BASE_URL` | нет | по умолчанию `https://polza.ai/api/v1` |
+| `ANTHROPIC_API_KEY` | нет | прямой Anthropic, если Polza не настроена |
+
+Без AI-ключа всё приложение работает, а `/api/v1/ai/estimate` отвечает
+`503 AI_NOT_CONFIGURED` — это штатное состояние, а не сбой.
+
+### Подключение AI
+
+1. Создай ключ: https://polza.ai/dashboard → API-ключи.
+2. Впиши в `apps/web/.env`: `POLZA_API_KEY="..."`.
+3. Перезапусти `pnpm dev:web`.
+
+Polza.ai — OpenAI-совместимый агрегатор (400+ моделей, оплата в рублях, без VPN).
+Провайдер выбирается автоматически: `POLZA_API_KEY` → polza, иначе
+`ANTHROPIC_API_KEY` → Anthropic, иначе 503. Модель меняется через `POLZA_MODEL`.
+
+Вход — только email + пароль (argon2). OAuth-провайдеров нет.
 
 ## Деплой
 
@@ -117,10 +141,9 @@ py -3 scripts/smoke-api.py           # API по живому серверу (н�
 ## Ограничения (честно)
 
 - **AI по фото приблизителен** (±30–50 %). Поэтому обязательны подтверждение и правка граммов.
-- **AI не проверен на живом ключе** в этой среде: адаптер и пайплайн покрыты тестами и отдают `503 AI_NOT_CONFIGURED` без ключа; реальные ответы модели не прогонялись.
-- **Деплой не запускался на реальном VPS** — конфиги готовы и ревьюились, но полный прогон требует сервера и домена.
-- **Публикация в App Store / Google Play вне v1**: сейчас это Expo Go / EAS dev-build.
-- **Вход в мобильном — email+пароль**; OAuth-провайдер веба (GetGrip) в мобильный клиент не подключён.
+- **Деплой не запускался на реальном VPS** — конфиги в `deploy/` готовы, но полный прогон требует сервера и домена. Приложение изначально рассчитано на локальный запуск.
+- **Публикация в App Store / Google Play вне текущего объёма**: сейчас Expo Go / EAS dev-build. Для сторов понадобятся аккаунт-удаление, политика конфиденциальности и подпись сборок.
+- **Вход только email + пароль** — OAuth-провайдеров нет.
 - **Open Food Facts покрывает российские штрихкоды неровно** — для таких продуктов есть ручной ввод, свои продукты и AI-фото.
 
 ## Лицензия

@@ -1,4 +1,5 @@
 import { MEAL_ESTIMATION_PROMPT, parseEstimate, type EstimateResult } from "./estimate";
+import { MEAL_TOOL_DESCRIPTION, MEAL_TOOL_NAME, MEAL_TOOL_PARAMETERS } from "./meal-tool";
 
 export interface VisionEstimator {
   estimateMeal(imageBytes: Buffer, mimeType: string): Promise<EstimateResult>;
@@ -17,26 +18,9 @@ const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 
 const MEAL_TOOL = {
-  name: "record_meal",
-  description: "Record estimated meal components (name + weight + confidence).",
-  input_schema: {
-    type: "object",
-    properties: {
-      items: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            name: { type: "string" },
-            estimatedWeightGrams: { type: "number" },
-            confidence: { type: "string", enum: ["high", "medium", "low"] },
-          },
-          required: ["name", "estimatedWeightGrams", "confidence"],
-        },
-      },
-    },
-    required: ["items"],
-  },
+  name: MEAL_TOOL_NAME,
+  description: MEAL_TOOL_DESCRIPTION,
+  input_schema: MEAL_TOOL_PARAMETERS,
 } as const;
 
 /**
@@ -58,7 +42,7 @@ export function createClaudeEstimator(apiKey: string, model = "claude-haiku-4-5"
           model,
           max_tokens: 1024,
           tools: [MEAL_TOOL],
-          tool_choice: { type: "tool", name: "record_meal" },
+          tool_choice: { type: "tool", name: MEAL_TOOL_NAME },
           messages: [
             {
               role: "user",

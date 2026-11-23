@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findReferenceFood } from "./food-reference";
+import { findReferenceFood, searchReferenceFoods } from "./food-reference";
 
 describe("findReferenceFood", () => {
   it("matches a plain staple name", () => {
@@ -42,5 +42,27 @@ describe("findReferenceFood", () => {
   it("matches a short food name used as a whole word in a dish", () => {
     expect(findReferenceFood("рис с приправами (бирьяни)")?.name).toBe("рис отварной");
     expect(findReferenceFood("рисовый уксус")).toBeNull();
+  });
+});
+
+describe("searchReferenceFoods", () => {
+  it("returns everyday staples for an empty query", () => {
+    const results = searchReferenceFoods("");
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.length).toBeLessThanOrEqual(8);
+  });
+
+  it("suggests staples by partial word", () => {
+    const names = searchReferenceFoods("кур").map((food) => food.name);
+    expect(names).toContain("куриная грудка");
+  });
+
+  it("ranks an exact name first", () => {
+    expect(searchReferenceFoods("банан")[0].name).toBe("банан");
+  });
+
+  it("respects the limit and returns nothing for junk", () => {
+    expect(searchReferenceFoods("а", 3).length).toBeLessThanOrEqual(3);
+    expect(searchReferenceFoods("щщщщ")).toEqual([]);
   });
 });

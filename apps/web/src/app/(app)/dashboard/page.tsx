@@ -1,10 +1,11 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { computeMacroSummary } from "@fuel/shared";
 import { buildDailyMacroTrend } from "@fuel/shared";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { NutritionTrendChart } from "@/components/dashboard/NutritionTrendChart";
+import { CorridorCard } from "@/components/dashboard/CorridorCard";
+import { getDailyTargets } from "@/lib/services/goal.service";
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
 
@@ -26,7 +27,7 @@ export default async function DashboardPage() {
   const trendStart = new Date(start);
   trendStart.setDate(trendStart.getDate() - (trendDays - 1));
 
-  const [foodLogsToday, workoutToday, recentRecords, activePlan, foodLogsTrend] = await Promise.all([
+  const [foodLogsToday, workoutToday, recentRecords, activePlan, foodLogsTrend, targets] = await Promise.all([
     prisma.foodLog.findMany({ where: { userId, date: { gte: start, lt: end } } }),
     prisma.workoutLog.findFirst({
       where: { userId, date: { gte: start, lt: end } },
@@ -39,26 +40,23 @@ export default async function DashboardPage() {
     }),
     prisma.nutritionPlan.findFirst({ where: { userId, isActive: true } }),
     prisma.foodLog.findMany({ where: { userId, date: { gte: trendStart, lt: end } } }),
+    getDailyTargets(userId),
   ]);
 
-  const macroSummary = computeMacroSummary(foodLogsToday);
+  const macroSummary = foodLogsToday.reduce(
+    (acc, log) => ({
+      totalCalories: acc.totalCalories + (log.calories ?? 0),
+      totalProtein: acc.totalProtein + (log.protein ?? 0),
+      totalCarbs: acc.totalCarbs + (log.carbs ?? 0),
+      totalFat: acc.totalFat + (log.fat ?? 0),
+    }),
+    { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 },
+  );
   const trendPoints = buildDailyMacroTrend(foodLogsTrend, trendStart, trendDays);
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Питание сегодня, {dateFormatter.format(new Date())}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Metric label="Калории" value={macroSummary.totalCalories} unit="ккал" />
-            <Metric label="Белки" value={macroSummary.totalProtein} unit="г" />
-            <Metric label="Углеводы" value={macroSummary.totalCarbs} unit="г" />
-            <Metric label="Жиры" value={macroSummary.totalFat} unit="г" />
-          </div>
-        </CardContent>
-      </Card>
+      <CorridorCard entries={foodLogsToday} targets={targets} dateLabel={dateFormatter.format(new Date())} />
 
       {activePlan && (
         <Card>
@@ -154,18 +152,6 @@ function ProgressRow({
         </span>
       </div>
       <Progress value={percent} />
-    </div>
-  );
-}
-
-function Metric({ label, value, unit }: { label: string; value: number; unit: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-lg font-semibold tabular-nums">
-        {Math.round(value)}
-        <span className="ml-1 text-xs font-normal text-muted-foreground">{unit}</span>
-      </span>
     </div>
   );
 }

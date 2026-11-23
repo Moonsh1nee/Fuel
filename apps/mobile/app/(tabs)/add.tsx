@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { scaleMacrosByGrams, type MacrosPer100g } from "@fuel/shared";
+import { scaleMacrosByGrams, searchReferenceFoods, type MacrosPer100g, type ReferenceFood } from "@fuel/shared";
 import { describeApiError } from "@/lib/api";
 import type { NormalizedFood } from "@/lib/api";
 import { todayIso, useAddFoodLog, useBarcodeLookup, useFoodSearch } from "@/lib/queries";
@@ -36,6 +36,24 @@ export default function AddScreen() {
 
   const search = useFoodSearch(query);
   const addLog = useAddFoodLog();
+
+  // Everyday staples come from the built-in table: no network, instant, and
+  // far better coverage for generic dishes than Open Food Facts.
+  const referenceMatches = useMemo(() => searchReferenceFoods(query, 6), [query]);
+
+  function pickReference(food: ReferenceFood) {
+    setSelected({
+      barcode: null,
+      name: food.name,
+      caloriesPer100g: food.caloriesPer100g,
+      proteinPer100g: food.proteinPer100g,
+      carbsPer100g: food.carbsPer100g,
+      fatPer100g: food.fatPer100g,
+      alcoholPer100g: food.alcoholPer100g ?? null,
+    });
+    setQuery(food.name);
+    setStatus(null);
+  }
 
   const per100g: MacrosPer100g | null = selected
     ? {
@@ -162,6 +180,26 @@ export default function AddScreen() {
 
       {search.isFetching && <ActivityIndicator style={{ marginVertical: 8 }} />}
 
+      {!selected && referenceMatches.length > 0 && (
+        <View style={styles.results}>
+          <Text style={styles.groupTitle}>База продуктов</Text>
+          <FlatList
+            data={referenceMatches}
+            scrollEnabled={false}
+            keyExtractor={(item) => item.name}
+            renderItem={({ item }) => (
+              <Pressable style={styles.resultRow} onPress={() => pickReference(item)}>
+                <Text style={styles.resultName}>{item.name}</Text>
+                <Text style={styles.resultMeta}>
+                  {item.caloriesPer100g} ккал / 100 г · Б {item.proteinPer100g} · Ж {item.fatPer100g} · У{" "}
+                  {item.carbsPer100g}
+                </Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      )}
+
       {!selected && (search.data?.length ?? 0) > 0 && (
         <View style={styles.results}>
           <FlatList
@@ -272,6 +310,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   results: { backgroundColor: "#131a22", borderRadius: 12, overflow: "hidden" },
+  groupTitle: { color: "#6b7887", fontSize: 11, paddingHorizontal: 12, paddingTop: 8, textTransform: "uppercase" },
   resultRow: { padding: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#1b242e" },
   resultName: { color: "#f4f6f8", fontSize: 15 },
   resultMeta: { color: "#6b7887", fontSize: 12, marginTop: 2 },

@@ -151,3 +151,30 @@ export function findReferenceFood(name: string): ReferenceFood | null {
 
   return best?.food ?? null;
 }
+
+/**
+ * Type-ahead search over the reference table for the food picker UI.
+ * An empty query returns everyday staples so the list is useful on focus.
+ * Substring matching is intentional here: this backs a search box, where
+ * "кур" should already suggest chicken.
+ */
+export function searchReferenceFoods(query: string, limit = 8): ReferenceFood[] {
+  const needle = normalize(query);
+
+  if (needle.length === 0) return REFERENCE_FOODS.slice(0, limit);
+
+  const scored = REFERENCE_FOODS.map((food) => {
+    const keys = [food.name, ...(food.aliases ?? [])].map(normalize);
+    let best = -1;
+    for (const key of keys) {
+      if (key === needle) best = Math.max(best, 100);
+      else if (key.startsWith(needle)) best = Math.max(best, 60);
+      else if (key.includes(needle)) best = Math.max(best, 30);
+    }
+    return { food, score: best };
+  })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, limit).map((entry) => entry.food);
+}

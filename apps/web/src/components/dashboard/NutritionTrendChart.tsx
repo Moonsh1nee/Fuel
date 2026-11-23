@@ -19,7 +19,7 @@ export function NutritionTrendChart({
 }) {
   return (
     <ResponsiveContainer width="100%" height={200}>
-      <AreaChart data={points} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+      <AreaChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="calorieFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="var(--color-chart-1)" stopOpacity={0.35} />
@@ -34,7 +34,13 @@ export function NutritionTrendChart({
           axisLine={false}
           tickLine={false}
         />
-        <YAxis tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} axisLine={false} tickLine={false} width={40} />
+        <YAxis
+          tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+          axisLine={false}
+          tickLine={false}
+          width={48}
+          tickFormatter={(value) => `${Math.round(Number(value))}`}
+        />
         <Tooltip
           labelFormatter={(label) => formatDateLabel(String(label))}
           formatter={(value) => [`${Math.round(Number(value))} ккал`, "Калории"]}

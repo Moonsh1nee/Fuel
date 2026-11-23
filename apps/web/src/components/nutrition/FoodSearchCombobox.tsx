@@ -7,6 +7,20 @@ import { Input } from "@/components/ui/input";
 import { listCustomFoods } from "@/lib/actions/custom-foods";
 import type { NormalizedFood } from "@/lib/food-search";
 import type { CustomFoodItem } from "@/components/nutrition/CustomFoodsList";
+import { searchReferenceFoods, type ReferenceFood } from "@fuel/shared";
+
+/** Reference staples are plain per-100g sources, shaped like an OFF hit. */
+function referenceToFood(food: ReferenceFood): NormalizedFood {
+  return {
+    barcode: null,
+    name: food.name,
+    caloriesPer100g: food.caloriesPer100g,
+    proteinPer100g: food.proteinPer100g,
+    carbsPer100g: food.carbsPer100g,
+    fatPer100g: food.fatPer100g,
+    alcoholPer100g: food.alcoholPer100g ?? null,
+  };
+}
 
 function toNormalizedFood(food: CustomFoodItem): NormalizedFood {
   return {
@@ -24,7 +38,6 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NormalizedFood[]>([]);
   const [customFoods, setCustomFoods] = useState<CustomFoodItem[]>([]);
-  const [searched, setSearched] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -39,9 +52,10 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
     return customFoods.filter((f) => f.name.toLowerCase().includes(q));
   }, [customFoods, query]);
 
+  const referenceMatches = useMemo(() => searchReferenceFoods(query, 6), [query]);
+
   const search = () => {
     if (!query.trim()) return;
-    setSearched(true);
     startTransition(async () => {
       try {
         const res = await fetch(`/api/foods/search?q=${encodeURIComponent(query.trim())}`);
@@ -60,7 +74,6 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
   const select = (food: NormalizedFood) => {
     onSelect(food);
     setResults([]);
-    setSearched(false);
     setQuery("");
   };
 
@@ -82,18 +95,18 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
     });
   };
 
-  const hasAnyResults = matchingCustomFoods.length > 0 || results.length > 0;
+  const hasAnyResults = matchingCustomFoods.length > 0 || referenceMatches.length > 0 || results.length > 0;
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
         <Input
-          placeholder="Поиск продукта (Open Food Facts)..."
+          placeholder="Найти продукт: рис, курица, творог…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), search())}
         />
-        <Button type="button" variant="outline" onClick={search} disabled={isPending}>
+        <Button type="button" variant="outline" onClick={search} disabled={isPending} title="Искать в Open Food Facts">
           <Search className="h-4 w-4" />
         </Button>
       </div>
@@ -106,8 +119,28 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
           Добавить «{query.trim()}» вручную, без данных КБЖУ
         </button>
       )}
-      {(matchingCustomFoods.length > 0 || (searched && hasAnyResults)) && (
-        <div className="max-h-48 overflow-y-auto rounded-lg border border-border">
+      {hasAnyResults && (
+        <div className="max-h-72 overflow-y-auto rounded-lg border border-border">
+          {referenceMatches.length > 0 && (
+            <>
+              <span className="block px-3 py-1 text-xs font-medium text-muted-foreground">
+                База продуктов
+              </span>
+              {referenceMatches.map((food) => (
+                <button
+                  key={food.name}
+                  type="button"
+                  onClick={() => select(referenceToFood(food))}
+                  className="flex w-full items-baseline justify-between gap-3 border-b border-border px-3 py-2 text-left text-sm last:border-0 hover:bg-muted"
+                >
+                  <span className="font-medium">{food.name}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {food.caloriesPer100g} ккал · Б {food.proteinPer100g} · Ж {food.fatPer100g} · У {food.carbsPer100g}
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
           {matchingCustomFoods.length > 0 && (
             <>
               <span className="block px-3 py-1 text-xs font-medium text-muted-foreground">

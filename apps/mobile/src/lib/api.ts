@@ -37,7 +37,7 @@ export function describeApiError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const code = (error.response?.data as ApiEnvelope<unknown> | undefined)?.error;
     if (code === "UNAUTHORIZED") return "Сессия истекла, войди заново";
-    if (code === "AI_NOT_CONFIGURED") return "AI не настроен на сервере (нет ANTHROPIC_API_KEY)";
+    if (code === "AI_NOT_CONFIGURED") return "AI не настроен на сервере (нет POLZA_API_KEY)";
     if (code === "RATE_LIMITED") return "Слишком часто, подожди минуту";
     if (code === "IMAGE_TOO_LARGE") return "Фото слишком большое (макс. 8 МБ)";
     if (code) return code;

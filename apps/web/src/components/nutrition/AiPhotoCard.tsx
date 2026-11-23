@@ -46,7 +46,7 @@ export function AiPhotoCard() {
       if (!response.ok || !body.data) {
         setStatus(
           body.error === "AI_NOT_CONFIGURED"
-            ? "AI не настроен: задай ANTHROPIC_API_KEY в .env"
+            ? "AI не настроен: добавь POLZA_API_KEY в apps/web/.env и перезапусти сервер"
             : body.error === "UNAUTHORIZED"
               ? "Нужно войти в аккаунт"
               : "Не удалось распознать фото",

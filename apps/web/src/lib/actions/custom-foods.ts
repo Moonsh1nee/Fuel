@@ -14,6 +14,7 @@ const customFoodComponentSchema = z.object({
   proteinPer100g: z.number().min(0).optional(),
   carbsPer100g: z.number().min(0).optional(),
   fatPer100g: z.number().min(0).optional(),
+  alcoholPer100g: z.number().min(0).optional(),
 });
 
 const customFoodSchema = z.object({
@@ -42,6 +43,7 @@ export async function createCustomFood(input: unknown) {
         proteinPer100g: c.proteinPer100g ?? null,
         carbsPer100g: c.carbsPer100g ?? null,
         fatPer100g: c.fatPer100g ?? null,
+        alcoholPer100g: c.alcoholPer100g ?? null,
       },
     })),
   );
@@ -54,6 +56,7 @@ export async function createCustomFood(input: unknown) {
       proteinPer100g: totals.per100g.proteinPer100g,
       carbsPer100g: totals.per100g.carbsPer100g,
       fatPer100g: totals.per100g.fatPer100g,
+      alcoholPer100g: totals.per100g.alcoholPer100g ?? null,
       components: { create: components },
     },
     include: { components: true },

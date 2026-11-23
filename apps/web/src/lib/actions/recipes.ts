@@ -16,6 +16,7 @@ const recipeIngredientSchema = z.object({
   proteinPer100g: z.number().min(0).optional(),
   carbsPer100g: z.number().min(0).optional(),
   fatPer100g: z.number().min(0).optional(),
+  alcoholPer100g: z.number().min(0).optional(),
 });
 
 const recipeSchema = z.object({
@@ -39,6 +40,7 @@ function toPer100gInputs(ingredients: z.infer<typeof recipeIngredientSchema>[]) 
       proteinPer100g: i.proteinPer100g ?? null,
       carbsPer100g: i.carbsPer100g ?? null,
       fatPer100g: i.fatPer100g ?? null,
+      alcoholPer100g: i.alcoholPer100g ?? null,
     },
   }));
 }
@@ -66,6 +68,7 @@ export async function createRecipe(input: unknown) {
       proteinPerServing: perServing.protein,
       carbsPerServing: perServing.carbs,
       fatPerServing: perServing.fat,
+      alcoholPerServing: perServing.alcohol,
       ingredients: { create: ingredients },
     },
     include: { ingredients: true },
@@ -95,6 +98,7 @@ export async function updateRecipe(id: string, input: unknown) {
         proteinPerServing: perServing.protein,
         carbsPerServing: perServing.carbs,
         fatPerServing: perServing.fat,
+        alcoholPerServing: perServing.alcohol,
         ingredients: { create: ingredients },
       },
       include: { ingredients: true },

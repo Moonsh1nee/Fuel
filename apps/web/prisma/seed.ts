@@ -237,6 +237,7 @@ async function seedDemoRecipes(userId: string) {
         proteinPerServing: perServing.protein,
         carbsPerServing: perServing.carbs,
         fatPerServing: perServing.fat,
+        alcoholPerServing: perServing.alcohol,
         ingredients: { create: recipe.ingredients },
       },
     });

@@ -48,6 +48,17 @@ export async function revokeApiToken(userId: string, id: string): Promise<void> 
  * <token>`, hashes it, and resolves the owning user. Expired tokens are
  * purged on use.
  */
+/**
+ * Accepts either an `Authorization: Bearer` API token (mobile/API clients) or
+ * the Auth.js cookie session (web UI). Used by endpoints the web UI calls via
+ * fetch (e.g. AI photo upload) while mobile still authenticates with a token.
+ */
+export async function requireApiOrSessionUser(request: Request): Promise<string> {
+  const header = request.headers.get("authorization");
+  if (header && /^bearer\s+/i.test(header)) return requireApiUser(request);
+  return requireUser();
+}
+
 export async function requireApiUser(request: Request): Promise<string> {
   const header = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(header);

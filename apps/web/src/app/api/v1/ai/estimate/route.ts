@@ -1,4 +1,4 @@
-import { requireApiUser } from "@/lib/auth-helpers";
+import { requireApiOrSessionUser } from "@/lib/auth-helpers";
 import { ApiError, handleRoute } from "@/lib/api/handle-route";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { estimateMeal } from "@/lib/services/ai.service";
@@ -12,7 +12,7 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
  */
 export async function POST(request: Request) {
   return handleRoute(async () => {
-    const userId = await requireApiUser(request);
+    const userId = await requireApiOrSessionUser(request);
 
     const { allowed } = checkRateLimit(`ai-estimate:${userId}`, {
       capacity: 30,

@@ -1,4 +1,4 @@
-import { requireApiUser } from "@/lib/auth-helpers";
+import { requireApiOrSessionUser } from "@/lib/auth-helpers";
 import { ApiError, handleRoute } from "@/lib/api/handle-route";
 import { confirmEstimate } from "@/lib/services/ai.service";
 
@@ -10,7 +10,7 @@ import { confirmEstimate } from "@/lib/services/ai.service";
  */
 export async function POST(request: Request) {
   return handleRoute(async () => {
-    const userId = await requireApiUser(request);
+    const userId = await requireApiOrSessionUser(request);
 
     const body = (await request.json().catch(() => null)) as
       | (Record<string, unknown> & { estimateId?: unknown })

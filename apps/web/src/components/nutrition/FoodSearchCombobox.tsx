@@ -16,6 +16,7 @@ function toNormalizedFood(food: CustomFoodItem): NormalizedFood {
     proteinPer100g: food.proteinPer100g,
     carbsPer100g: food.carbsPer100g,
     fatPer100g: food.fatPer100g,
+    alcoholPer100g: food.alcoholPer100g ?? null,
   };
 }
 
@@ -77,6 +78,7 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
       proteinPer100g: null,
       carbsPer100g: null,
       fatPer100g: null,
+      alcoholPer100g: null,
     });
   };
 

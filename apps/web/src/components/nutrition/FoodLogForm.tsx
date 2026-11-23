@@ -29,6 +29,7 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
+  const [alcoholGrams, setAlcoholGrams] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -39,6 +40,7 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
       proteinPer100g: food.proteinPer100g,
       carbsPer100g: food.carbsPer100g,
       fatPer100g: food.fatPer100g,
+      alcoholPer100g: food.alcoholPer100g ?? null,
     });
     setGrams("100");
   };
@@ -50,6 +52,7 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
     setProtein("");
     setCarbs("");
     setFat("");
+    setAlcoholGrams("");
   };
 
   const reset = () => {
@@ -60,6 +63,7 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
     setProtein("");
     setCarbs("");
     setFat("");
+    setAlcoholGrams("");
   };
 
   const scaled = source ? scaleMacrosByGrams(source, Number(grams) || 0) : null;
@@ -72,6 +76,7 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
       protein: protein ? Number(protein) : undefined,
       carbs: carbs ? Number(carbs) : undefined,
       fat: fat ? Number(fat) : undefined,
+      alcohol: alcoholGrams ? Number(alcoholGrams) : undefined,
     };
 
     startTransition(async () => {
@@ -84,6 +89,7 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
           protein: macros.protein ?? undefined,
           carbs: macros.carbs ?? undefined,
           fat: macros.fat ?? undefined,
+          alcoholGrams: macros.alcohol ?? undefined,
           gramsLogged: source ? Number(grams) || 0 : undefined,
         });
         toast.success("Запись добавлена");
@@ -153,6 +159,10 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
                 <Label>Жиры, г</Label>
                 <Input type="number" value={scaled?.fat ?? ""} readOnly disabled />
               </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Алкоголь, г</Label>
+                <Input type="number" value={scaled?.alcohol ?? ""} readOnly disabled />
+              </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -184,6 +194,14 @@ export function FoodLogForm({ date, onAdded }: { date: Date; onAdded: () => void
               <div className="flex flex-col gap-1.5">
                 <Label>Жиры, г</Label>
                 <Input type="number" value={fat} onChange={(e) => setFat(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Алкоголь, г</Label>
+                <Input
+                  type="number"
+                  value={alcoholGrams}
+                  onChange={(e) => setAlcoholGrams(e.target.value)}
+                />
               </div>
             </>
           )}

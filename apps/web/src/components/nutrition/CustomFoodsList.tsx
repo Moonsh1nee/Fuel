@@ -14,6 +14,7 @@ export interface CustomFoodItem {
   proteinPer100g: number | null;
   carbsPer100g: number | null;
   fatPer100g: number | null;
+  alcoholPer100g: number | null;
   components: { id: string; name: string; grams: number }[];
 }
 
@@ -60,6 +61,7 @@ export function CustomFoodsList({
               <span className="text-xs text-muted-foreground">
                 на 100г: {food.caloriesPer100g ?? 0} ккал · Б {food.proteinPer100g ?? 0} · У{" "}
                 {food.carbsPer100g ?? 0} · Ж {food.fatPer100g ?? 0}
+                {food.alcoholPer100g ? ` · Алк ${food.alcoholPer100g}` : ""}
               </span>
             </div>
             <Button

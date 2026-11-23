@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { FoodSearchCombobox } from "@/components/nutrition/FoodSearchCombobox";
 import { createCustomFood } from "@/lib/actions/custom-foods";
-import { computeCompositeMacros } from "@fuel/shared";
+import { computeCompositeMacros, COCKTAIL_TEMPLATES, type CocktailComponent } from "@fuel/shared";
 import { getActionErrorMessage } from "@/lib/action-error";
 import type { NormalizedFood } from "@/lib/food-search";
 
@@ -20,6 +20,22 @@ interface ComponentRow {
 
 const emptyRow = (): ComponentRow => ({ food: null, grams: "" });
 
+/** Turns a cocktail-template component (volume/ABV based) into a per-100g food row. */
+function templateToFood(component: CocktailComponent): NormalizedFood {
+  const alcoholPer100g =
+    component.alcoholPer100g ??
+    (component.abvPercent ? Math.round(component.abvPercent * 0.789 * 10) / 10 : null);
+  return {
+    barcode: null,
+    name: component.name,
+    caloriesPer100g: component.caloriesPer100g ?? null,
+    proteinPer100g: component.proteinPer100g ?? null,
+    carbsPer100g: component.carbsPer100g ?? null,
+    fatPer100g: component.fatPer100g ?? null,
+    alcoholPer100g,
+  };
+}
+
 export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
   const [name, setName] = useState("");
   const [rows, setRows] = useState<ComponentRow[]>([emptyRow(), emptyRow()]);
@@ -27,6 +43,13 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
 
   const updateRow = (index: number, patch: Partial<ComponentRow>) => {
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  const applyTemplate = (templateName: string) => {
+    const template = COCKTAIL_TEMPLATES.find((t) => t.name === templateName);
+    if (!template) return;
+    setName(template.name);
+    setRows(template.components.map((c) => ({ food: templateToFood(c), grams: String(c.volumeMl) })));
   };
 
   const preview = useMemo(() => {
@@ -39,6 +62,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
           proteinPer100g: row.food.proteinPer100g,
           carbsPer100g: row.food.carbsPer100g,
           fatPer100g: row.food.fatPer100g,
+          alcoholPer100g: row.food.alcoholPer100g ?? null,
         },
       }));
     if (valid.length === 0) return null;
@@ -55,6 +79,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
         proteinPer100g: row.food!.proteinPer100g ?? undefined,
         carbsPer100g: row.food!.carbsPer100g ?? undefined,
         fatPer100g: row.food!.fatPer100g ?? undefined,
+        alcoholPer100g: row.food!.alcoholPer100g ?? undefined,
       }));
 
     if (!name.trim() || components.length < 2) {
@@ -88,6 +113,20 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
             onChange={(e) => setName(e.target.value)}
             placeholder="Кофе с молоком (мой рецепт)"
           />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {COCKTAIL_TEMPLATES.filter((t) => t.components.length >= 2).map((t) => (
+            <Button
+              key={t.name}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => applyTemplate(t.name)}
+            >
+              Шаблон: {t.name}
+            </Button>
+          ))}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -135,6 +174,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
             Итого на 100 г: {preview.per100g.caloriesPer100g ?? 0} ккал · Б{" "}
             {preview.per100g.proteinPer100g ?? 0} · У {preview.per100g.carbsPer100g ?? 0} · Ж{" "}
             {preview.per100g.fatPer100g ?? 0}
+            {preview.per100g.alcoholPer100g ? ` · Алк ${preview.per100g.alcoholPer100g}` : ""}
           </div>
         )}
 

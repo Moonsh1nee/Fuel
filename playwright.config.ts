@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 process.env.FUEL_E2E_PASSWORD ??= randomBytes(24).toString('base64url');
 export default defineConfig({
   testDir: './tests/e2e',
+  globalTeardown: './tests/e2e/global-teardown.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,

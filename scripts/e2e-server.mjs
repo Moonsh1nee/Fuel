@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const web = resolve(root, 'apps/web');
@@ -25,6 +26,8 @@ try {
   if (!process.env.FUEL_E2E_PASSWORD) throw Error('Playwright must provide an ephemeral test credential');
   docker(['run', '--detach', '--rm', '--name', container, '--env', 'POSTGRES_USER=fuel', '--env', 'POSTGRES_DB=fuel_test', '--env', 'POSTGRES_HOST_AUTH_METHOD=trust', '--publish', '127.0.0.1::5432', 'postgres:16-alpine']);
   created = true;
+  mkdirSync(resolve(root, '.tmp'), { recursive: true });
+  writeFileSync(resolve(root, '.tmp/e2e-database.json'), JSON.stringify({ container }));
   let ready = false;
   for (let attempt = 0; attempt < 60; attempt++) {
     try { ready = docker(['exec', container, 'pg_isready', '-U', 'fuel', '-d', 'fuel_test']).includes('accepting connections'); } catch { /* startup */ }

@@ -1,74 +1,85 @@
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER:-fuel}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fuel}
+  AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+  AUTH_URL: ${AUTH_URL:?set public AUTH_URL}
+  AUTH_TRUST_HOST: "true"
+  POLZA_API_KEY: ${POLZA_API_KEY:-}
+  POLZA_MODEL: ${POLZA_MODEL:-openai/gpt-6-luna}
+  POLZA_BASE_URL: ${POLZA_BASE_URL:-https://polza.ai/api/v1}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-4-5}
+  TRUST_PROXY_IP: "true"
+  AI_USER_DAILY_CALLS: ${AI_USER_DAILY_CALLS:-24}
+  AI_GLOBAL_DAILY_CALLS: ${AI_GLOBAL_DAILY_CALLS:-96}
+  AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-2}
+  NODE_ENV: production
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fuel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-fuel}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fuel} -d ${POSTGRES_DB:-fuel}"]
-      interval: 10s
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
       timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 10
-
+      retries: 20
+  migrate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: migration
+    environment: *app-environment
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
   web:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      target: runner
+    environment: *app-environment
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-fuel}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fuel}
-      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
-      AUTH_URL: ${AUTH_URL:?set AUTH_URL (public https URL) in .env}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-4-5}
-      NODE_ENV: production
-    # Apply migrations before serving traffic (idempotent).
-    command: ["sh", "-c", "pnpm --filter @fuel/web exec prisma migrate deploy || npx prisma migrate deploy; node apps/web/server.js"]
+      migrate:
+        condition: service_completed_successfully
     expose:
       - "3000"
-
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.29-alpine
     restart: unless-stopped
     depends_on:
-      - web
+      web:
+        condition: service_healthy
+    environment:
+      FUEL_DOMAIN: ${FUEL_DOMAIN:-localhost}
+      NGINX_ENVSUBST_FILTER: FUEL_DOMAIN
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+      - "${HTTP_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
     volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${NGINX_TEMPLATE:-./nginx.http.conf}:/etc/nginx/templates/default.conf.template:ro
       - certs:/etc/letsencrypt:ro
       - certbot-www:/var/www/certbot:ro
-
-  # One-shot certificate issue/renew; run manually (see deploy/README.md).
   certbot:
-    image: certbot/certbot:latest
+    image: certbot/certbot:v5.1.0
     profiles: ["certbot"]
     volumes:
       - certs:/etc/letsencrypt
       - certbot-www:/var/www/certbot
-
 volumes:
   pgdata:
-  redisdata:
   certs:
   certbot-www:

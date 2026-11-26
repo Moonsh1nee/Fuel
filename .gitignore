@@ -53,3 +53,7 @@ dist-check/
 
 # local scratch (downloaded test assets)
 .tmp/
+
+# browser test artifacts
+playwright-report/
+test-results/

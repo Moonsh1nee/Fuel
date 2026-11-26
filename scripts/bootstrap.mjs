@@ -1,138 +1,114 @@
 #!/usr/bin/env node
-/**
- * One-shot local setup for Fuel.
- *
- *   1. checks Node / Docker
- *   2. creates apps/web/.env from the example (with a real AUTH_SECRET)
- *   3. starts Postgres + Redis via docker compose
- *   4. waits for Postgres, applies migrations, generates the Prisma client
- *   5. seeds the demo user (idempotent)
- *
- * Run from the repo root:  pnpm setup
- */
-import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const webDir = join(root, "apps", "web");
-const envPath = join(webDir, ".env");
-const envExamplePath = join(webDir, ".env.example");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const web = resolve(root, "apps/web");
+const envPath = resolve(web, ".env");
+const example = resolve(web, ".env.example");
+const demoName = "fuel_reset_demo";
+const demoMarker = "Fuel disposable demo owned by pnpm db:reset v1";
 
-function log(message) {
-  console.log(`\n\u001b[36m▸ ${message}\u001b[0m`);
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { cwd: root, stdio: "inherit", ...options });
+  if (result.error || result.status !== 0) throw new Error("Command failed: " + args.join(" "));
 }
 
-function run(command, args = [], options = {}) {
-  // A single command string keeps shell:true safe (paths with spaces live in
-  // `cwd`, not in the arguments, and no argument here contains spaces).
-  const line = [command, ...args].join(" ");
-  const result = spawnSync(line, {
-    cwd: options.cwd ?? root,
-    stdio: options.capture ? "pipe" : "inherit",
-    shell: true,
-    encoding: "utf8",
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0 && !options.allowFailure) {
-    const detail = options.capture ? `${result.stdout ?? ""}${result.stderr ?? ""}` : "";
-    throw new Error(`Command failed: ${line}\n${detail}`);
-  }
-  return result;
-}
-
-function ensureNode() {
-  const major = Number(process.versions.node.split(".")[0]);
-  if (major < 20) {
-    throw new Error(`Node 20+ required, found ${process.versions.node}`);
+function pnpm(args, env) {
+  const cli = process.env.npm_execpath;
+  if (cli && /\.(?:c?js|mjs)$/i.test(cli)) {
+    run(process.execPath, [cli, ...args], { cwd: web, env });
+  } else if (process.platform === "win32") {
+    // Only fixed script arguments go through cmd. Connection settings stay in env.
+    run("cmd.exe", ["/d", "/s", "/c", "pnpm.cmd " + args.join(" ")], { cwd: web, env });
+  } else {
+    run("pnpm", args, { cwd: web, env });
   }
 }
 
-function ensureEnvFile() {
-  if (existsSync(envPath)) {
-    log(".env already exists — keeping it");
+function startPostgres() {
+  run("docker", ["compose", "-f", resolve(root, "docker-compose.yml"), "up", "-d", "--wait", "postgres"]);
+}
+
+function setupDatabase(url) {
+  const env = { ...process.env, DATABASE_URL: url.toString() };
+  pnpm(["exec", "prisma", "migrate", "deploy"], env);
+  pnpm(["exec", "prisma", "generate"], env);
+  pnpm(["run", "db:seed"], env);
+}
+
+function localUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error("Invalid local DATABASE_URL."); }
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || !["localhost", "127.0.0.1"].includes(url.hostname) ||
+      (url.port && url.port !== "5432") || url.pathname !== "/fuel" || url.username !== "fuel" || url.search || url.hash) {
+    throw new Error("Bootstrap is for the default local development database. For another database, use a verified backup and pnpm db:push.");
+  }
+  url.hostname = "127.0.0.1";
+  return url;
+}
+
+async function resetDemo() {
+  // Choose the disposable connection independently of an existing app's env or DATABASE_URL.
+  const database = localUrl(parseEnv(readFileSync(example, "utf8")).DATABASE_URL);
+  database.pathname = "/postgres";
+  const require = createRequire(resolve(web, "package.json"));
+  const { Client } = require("pg");
+  const admin = new Client({ connectionString: database.toString() });
+  try {
+    await admin.connect();
+    const { rows: [lock] } = await admin.query("SELECT pg_try_advisory_lock(382066704) AS acquired");
+    if (!lock.acquired) throw new Error("Another demo reset is already running.");
+    const existing = await admin.query(
+      "SELECT shobj_description(oid, 'pg_database') AS marker FROM pg_database WHERE datname = $1", [demoName],
+    );
+    if (existing.rowCount) {
+      if (existing.rows[0].marker !== demoMarker) throw new Error("Refusing to reset an unmarked database.");
+      // Only the fixed, marked disposable database. Active connections prevent its removal.
+      await admin.query("DROP DATABASE fuel_reset_demo");
+    }
+    await admin.query("CREATE DATABASE fuel_reset_demo");
+    const { rows: [comment] } = await admin.query(
+      "SELECT format('COMMENT ON DATABASE %I IS %L', $1::text, $2::text) AS statement", [demoName, demoMarker],
+    );
+    await admin.query(comment.statement);
+    database.pathname = "/" + demoName;
+    setupDatabase(database);
+  } finally {
+    await admin.end();
+  }
+  console.log("Disposable database fuel_reset_demo is ready. The application's connection settings were preserved.");
+}
+
+async function main() {
+  if (Number(process.versions.node.split(".")[0]) < 24) throw new Error("Use Node.js 24 or newer.");
+  const args = process.argv.slice(2);
+  if (args[0] === "--reset-demo") {
+    if (args.length !== 2 || args[1] !== "--confirm-demo") {
+      throw new Error("To replace only the disposable fuel_reset_demo database, run pnpm db:reset --confirm-demo.");
+    }
+    startPostgres();
+    await resetDemo();
     return;
   }
-  const secret = randomBytes(32).toString("base64");
-  const example = readFileSync(envExamplePath, "utf8");
-  writeFileSync(envPath, example.replace(/AUTH_SECRET="[^"]*"/, `AUTH_SECRET="${secret}"`), "utf8");
-  log("created apps/web/.env with a generated AUTH_SECRET");
-}
-
-function ensureDocker() {
-  const version = run("docker", ["--version"], { capture: true, allowFailure: true });
-  if (version.status !== 0) {
-    throw new Error(
-      "Docker не найден. Установи Docker Desktop либо подними PostgreSQL 16 сам\n" +
-        "и укажи свой DATABASE_URL в apps/web/.env, затем выполни: pnpm db:push",
-    );
+  if (args.length) throw new Error("Unknown bootstrap argument.");
+  const template = readFileSync(example, "utf8");
+  if (!existsSync(envPath)) {
+    writeFileSync(envPath, template.replace(/AUTH_SECRET="[^"]*"/, 'AUTH_SECRET="' + randomBytes(32).toString("hex") + '"'),
+      { mode: 0o600, flag: "wx" });
   }
-
-  const daemon = run("docker", ["ps"], { capture: true, allowFailure: true });
-  if (daemon.status !== 0) {
-    throw new Error(
-      "Docker установлен, но демон не запущен. Открой Docker Desktop и повтори: pnpm setup\n" +
-        "(на Windows Docker Desktop стартует ~30 секунд)",
-    );
-  }
+  const url = localUrl(process.env.DATABASE_URL ?? parseEnv(readFileSync(envPath, "utf8")).DATABASE_URL);
+  startPostgres();
+  setupDatabase(url);
+  console.log("Local database and demo data are ready. Run pnpm dev:web.");
 }
 
-function startDatabase() {
-  log("starting Postgres + Redis");
-  run("docker", ["compose", "up", "-d", "postgres", "redis"]);
-}
-
-function waitForPostgres() {
-  log("waiting for Postgres");
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const fresh = run("docker", ["exec", "fuel-postgres-1", "pg_isready", "-U", "fuel"], {
-      capture: true,
-      allowFailure: true,
-    });
-    if (fresh.status === 0) {
-      console.log("  Postgres ready");
-      return;
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
-  }
-  throw new Error("Postgres не поднялся за минуту — посмотри: docker compose logs postgres");
-}
-
-function migrateAndSeed() {
-  log("applying migrations");
-  run("pnpm", ["exec", "prisma", "migrate", "deploy"], { cwd: webDir });
-
-  log("generating Prisma client");
-  run("pnpm", ["exec", "prisma", "generate"], { cwd: webDir });
-
-  log("seeding demo data (idempotent)");
-  run("pnpm", ["run", "db:seed"], { cwd: webDir, allowFailure: true });
-}
-
-function main() {
-  ensureNode();
-  ensureEnvFile();
-  ensureDocker();
-  startDatabase();
-  waitForPostgres();
-  migrateAndSeed();
-
-  console.log(`
-\u001b[32mГотово.\u001b[0m
-
-  pnpm dev:web      # http://localhost:3001  (demo@fuel.local / demo12345)
-  pnpm dev:mobile   # Expo: приложение для телефона
-
-  AI по фото заработает после добавления ключа в apps/web/.env:
-    POLZA_API_KEY="..."   (ключ: https://polza.ai/dashboard)
-`);
-}
-
-try {
-  main();
-} catch (error) {
-  console.error(`\n\u001b[31mОшибка:\u001b[0m ${error.message}`);
-  process.exit(1);
-}
+main().catch(error => {
+  console.error(error instanceof Error ? error.message : "Local setup failed.");
+  process.exitCode = 1;
+});

@@ -12,13 +12,13 @@ export const MEAL_TOOL_PARAMETERS = {
   type: "object",
   properties: {
     items: {
-      type: "array",
+      type: "array", maxItems: 24,
       description: "Separate ingredients/components of the meal or drink.",
       items: {
         type: "object",
         properties: {
-          name: { type: "string", description: "Ingredient name, e.g. 'рис отварной'" },
-          estimatedWeightGrams: { type: "number", description: "Estimated eaten weight in grams" },
+          name: { type: "string", maxLength: 200, description: "Ingredient name, e.g. 'рис отварной'" },
+          estimatedWeightGrams: { type: "number", minimum: 1, maximum: 10000, description: "Estimated eaten weight in grams" },
           confidence: { type: "string", enum: ["high", "medium", "low"] },
         },
         required: ["name", "estimatedWeightGrams", "confidence"],

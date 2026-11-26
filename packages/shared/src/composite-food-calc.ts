@@ -1,4 +1,4 @@
-import { sumAbsoluteMacros, type MacrosPer100g } from "./serving-calc";
+import { scaleComponentTotals, type MacrosPer100g } from "./serving-calc";
 
 export interface CompositeComponentInput {
   grams: number;
@@ -20,7 +20,6 @@ export interface CompositeTotals {
  */
 export function computeCompositeMacros(components: CompositeComponentInput[]): CompositeTotals {
   const totalGrams = components.reduce((sum, c) => sum + c.grams, 0);
-  const hasAlcohol = components.some((c) => (c.per100g.alcoholPer100g ?? null) !== null);
 
   if (totalGrams === 0) {
     return {
@@ -35,17 +34,9 @@ export function computeCompositeMacros(components: CompositeComponentInput[]): C
     };
   }
 
-  const absolute = sumAbsoluteMacros(components);
-
-  const factor = 100 / totalGrams;
-  return {
-    totalGrams,
-    per100g: {
-      caloriesPer100g: Math.round(absolute.calories * factor),
-      proteinPer100g: Math.round(absolute.protein * factor * 10) / 10,
-      carbsPer100g: Math.round(absolute.carbs * factor * 10) / 10,
-      fatPer100g: Math.round(absolute.fat * factor * 10) / 10,
-      alcoholPer100g: hasAlcohol ? Math.round(absolute.alcohol * factor * 10) / 10 : null,
-    },
-  };
+  const scaled = scaleComponentTotals(components, 100 / totalGrams);
+  return { totalGrams, per100g: {
+    caloriesPer100g: scaled.calories, proteinPer100g: scaled.protein, carbsPer100g: scaled.carbs,
+    fatPer100g: scaled.fat, alcoholPer100g: scaled.alcohol,
+  } };
 }

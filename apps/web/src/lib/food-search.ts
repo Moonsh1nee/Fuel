@@ -26,6 +26,10 @@ export interface NormalizedFood {
   alcoholPer100g?: number | null;
 }
 
+function measured(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 10000 ? value : null;
+}
+
 export function normalizeOffProduct(product: OffProduct): NormalizedFood | null {
   const name = product.product_name?.trim();
   if (!name) return null;
@@ -34,11 +38,11 @@ export function normalizeOffProduct(product: OffProduct): NormalizedFood | null 
   return {
     barcode: product.code ?? null,
     name,
-    caloriesPer100g: nutriments["energy-kcal_100g"] ?? null,
-    proteinPer100g: nutriments.proteins_100g ?? null,
-    carbsPer100g: nutriments.carbohydrates_100g ?? null,
-    fatPer100g: nutriments.fat_100g ?? null,
-    alcoholPer100g: nutriments.alcohol_100g ?? null,
+    caloriesPer100g: measured(nutriments["energy-kcal_100g"]),
+    proteinPer100g: measured(nutriments.proteins_100g),
+    carbsPer100g: measured(nutriments.carbohydrates_100g),
+    fatPer100g: measured(nutriments.fat_100g),
+    alcoholPer100g: measured(nutriments.alcohol_100g),
   };
 }
 

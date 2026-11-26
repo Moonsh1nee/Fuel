@@ -7,6 +7,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ barc
   return handleRoute(async () => {
     await requireApiUser(request);
     const { barcode } = await params;
-    return lookupOffBarcode(barcode);
+    return lookupOffBarcode(barcode, request.signal);
   });
 }

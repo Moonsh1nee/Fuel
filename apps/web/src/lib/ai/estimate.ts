@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/api-error";
 import { z } from "zod";
 
 export type Confidence = "high" | "medium" | "low";
@@ -20,17 +21,18 @@ export interface EstimateResult {
  * `calories`) is discarded rather than trusted.
  */
 export const estimateItemSchema = z.object({
-  name: z.string().min(1),
-  estimatedWeightGrams: z.number().positive(),
+  name: z.string().trim().min(1).max(200),
+  estimatedWeightGrams: z.number().min(1).max(10000),
   confidence: z.enum(["high", "medium", "low"]),
 });
 
 export const estimateResponseSchema = z.object({
-  items: z.array(estimateItemSchema).min(1),
+  items: z.array(estimateItemSchema).min(1).max(24),
 });
 
 /** Normalizes a raw model payload into a safe EstimateResult. Throws on invalid shape. */
 export function parseEstimate(raw: unknown): EstimateResult {
+  if (z.object({ items: z.array(z.unknown()).length(0) }).safeParse(raw).success) throw new ApiError(422, "NOTHING_RECOGNIZED");
   const parsed = estimateResponseSchema.parse(raw);
   return {
     items: parsed.items.map((item) => ({

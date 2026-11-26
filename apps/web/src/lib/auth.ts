@@ -1,15 +1,10 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import argon2 from "argon2";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
-
-const credentialsSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
-});
+import { verifyCredentials } from "./credentials";
+import { ApiError } from "./api/api-error";
+import { ZodError } from "zod";
 
 /**
  * Authentication is credentials-only (email + password, argon2). There is no
@@ -30,31 +25,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       authorize: async (rawCredentials, request) => {
-        const parsed = credentialsSchema.safeParse(rawCredentials);
-        if (!parsed.success) return null;
-
-        const { email, password } = parsed.data;
-
-        const ip = request.headers.get("x-forwarded-for") ?? "unknown";
-        const { allowed } = checkRateLimit(`login:${ip}:${email}`);
-        if (!allowed) return null;
-
-        const user = await prisma.user.findUnique({ where: { email } });
-        if (!user?.passwordHash) return null;
-
-        const valid = await argon2.verify(user.passwordHash, password);
-        if (!valid) return null;
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          image: user.image,
-        };
+        try {
+          return await verifyCredentials(rawCredentials, request);
+        } catch (error) {
+          if (error instanceof ZodError || error instanceof ApiError) return null;
+          throw error;
+        }
       },
     }),
   ],
   callbacks: {
+    jwt: async ({ token, user }) => {
+      if (user && "sessionVersion" in user) token.sessionVersion = user.sessionVersion;
+      if (!token.sub) return null;
+      const identity = await prisma.user.findUnique({ where: { id: token.sub }, select: { sessionVersion: true } });
+      return identity && identity.sessionVersion === (token.sessionVersion ?? 0) ? token : null;
+    },
     session: async ({ session, token }) => {
       if (session.user && token.sub) {
         session.user.id = token.sub;

@@ -16,7 +16,7 @@ export type AiProvider = "polza" | "anthropic";
  * without any AI configured — the endpoint then answers 503 AI_NOT_CONFIGURED
  * instead of crashing.
  */
-export function resolveProvider(env: NodeJS.ProcessEnv = process.env): AiProvider | null {
+export function resolveProvider(env: Record<string, string | undefined> = process.env): AiProvider | null {
   if (env.POLZA_API_KEY) return "polza";
   if (env.ANTHROPIC_API_KEY) return "anthropic";
   return null;

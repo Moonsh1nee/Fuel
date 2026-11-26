@@ -9,17 +9,17 @@ import { computeCompositeMacros } from "@fuel/shared";
 
 const customFoodComponentSchema = z.object({
   name: z.string().min(1).max(200),
-  grams: z.number().positive(),
-  caloriesPer100g: z.number().min(0).optional(),
-  proteinPer100g: z.number().min(0).optional(),
-  carbsPer100g: z.number().min(0).optional(),
-  fatPer100g: z.number().min(0).optional(),
-  alcoholPer100g: z.number().min(0).optional(),
+  grams: z.number().positive().max(100000),
+  caloriesPer100g: z.number().min(0).max(10000).optional(),
+  proteinPer100g: z.number().min(0).max(10000).optional(),
+  carbsPer100g: z.number().min(0).max(10000).optional(),
+  fatPer100g: z.number().min(0).max(10000).optional(),
+  alcoholPer100g: z.number().min(0).max(10000).optional(),
 });
 
 const customFoodSchema = z.object({
   name: z.string().min(1).max(150),
-  components: z.array(customFoodComponentSchema).min(2),
+  components: z.array(customFoodComponentSchema).min(2).max(100),
 });
 
 export async function listCustomFoods() {

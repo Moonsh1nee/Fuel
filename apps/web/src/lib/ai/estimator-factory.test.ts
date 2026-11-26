@@ -3,15 +3,15 @@ import { resolveProvider, getEstimator } from "./estimator-factory";
 
 describe("resolveProvider", () => {
   it("prefers Polza when both keys are present", () => {
-    expect(resolveProvider({ POLZA_API_KEY: "p", ANTHROPIC_API_KEY: "a" } as NodeJS.ProcessEnv)).toBe("polza");
+    expect(resolveProvider({ POLZA_API_KEY: "p", ANTHROPIC_API_KEY: "a" })).toBe("polza");
   });
 
   it("falls back to Anthropic", () => {
-    expect(resolveProvider({ ANTHROPIC_API_KEY: "a" } as NodeJS.ProcessEnv)).toBe("anthropic");
+    expect(resolveProvider({ ANTHROPIC_API_KEY: "a" })).toBe("anthropic");
   });
 
   it("returns null when nothing is configured", () => {
-    expect(resolveProvider({} as NodeJS.ProcessEnv)).toBeNull();
+    expect(resolveProvider({})).toBeNull();
   });
 });
 

@@ -72,3 +72,8 @@ describe("buildRecordProgression", () => {
     expect(buildRecordProgression(records, "Тяга", "max_weight")).toEqual([]);
   });
 });
+
+it("uses the stored civil day for a workout across a week boundary", () => {
+  const row = { date: new Date("2026-09-07T10:00:00Z"), dayKey: "2026-09-08", exerciseLogs: [] };
+  expect(buildWeeklyVolumeTrend([row], new Date(2026, 8, 1), 2).map(week => week.sessionCount)).toEqual([0, 1]);
+});

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireUser as requireUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { buildMonthMenu, type MealType as GenMealType, type RecipeCandidate } from "@fuel/shared";
+import { calendarRange } from "@/lib/calendar";
 import { mulberry32 } from "@fuel/shared";
 import { computeShoppingList, type ShoppingListIngredientInput } from "@fuel/shared";
 
@@ -13,8 +14,10 @@ const DEFAULT_MEAL_SLOTS: GenMealType[] = ["BREAKFAST", "LUNCH", "DINNER"];
 const DEFAULT_COOLDOWN_DAYS = 3;
 
 function monthRange(year: number, month: number) {
-  const start = new Date(year, month - 1, 1);
-  const end = new Date(year, month, 1); // first day of next month, exclusive upper bound
+  z.number().int().min(1).max(12).parse(month);
+  z.number().int().min(1900).max(2200).parse(year);
+  const start = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
+  const end = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10); // first day of next month, exclusive upper bound
   return { start, end };
 }
 
@@ -22,7 +25,7 @@ export async function listMenuEntries(year: number, month: number) {
   const userId = await requireUserId();
   const { start, end } = monthRange(year, month);
   return prisma.menuEntry.findMany({
-    where: { userId, date: { gte: start, lt: end } },
+    where: { userId, ...calendarRange(start, end) },
     include: { recipe: true },
     orderBy: { date: "asc" },
   });
@@ -30,7 +33,7 @@ export async function listMenuEntries(year: number, month: number) {
 
 const generateOptionsSchema = z.object({
   planId: z.string().optional(),
-  mealSlots: z.array(z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"])).optional(),
+  mealSlots: z.array(z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"])).min(1).max(4).refine(slots => new Set(slots).size === slots.length).optional(),
 });
 
 export interface GenerateMonthMenuResult {
@@ -51,14 +54,13 @@ export async function generateMonthMenu(
     null;
   if (planId) {
     const plan = await prisma.nutritionPlan.findFirst({ where: { id: planId, userId } });
-    if (plan) {
-      targets = {
-        calories: plan.targetCalories,
-        protein: plan.targetProtein,
-        carbs: plan.targetCarbs,
-        fat: plan.targetFat,
-      };
-    }
+    if (!plan) throw new Error("Plan not found");
+    targets = {
+      calories: plan.targetCalories,
+      protein: plan.targetProtein,
+      carbs: plan.targetCarbs,
+      fat: plan.targetFat,
+    };
   }
 
   const recipes = await prisma.recipe.findMany({ where: { userId, mealType: { in: slots } } });
@@ -90,7 +92,7 @@ export async function generateMonthMenu(
   const monthKey = monthKeyOf(year, month);
 
   await prisma.$transaction(async (tx) => {
-    await tx.menuEntry.deleteMany({ where: { userId, date: { gte: start, lt: end } } });
+    await tx.menuEntry.deleteMany({ where: { userId, ...calendarRange(start, end) } });
     // A regenerated menu is a fresh plan - stale "already bought" checks
     // from the replaced menu (e.g. for a recurring ingredient like milk)
     // must not silently carry over and look pre-checked in the new list.
@@ -99,7 +101,8 @@ export async function generateMonthMenu(
       await tx.menuEntry.createMany({
         data: result.entries.map((e) => ({
           userId,
-          date: new Date(year, month - 1, 1 + e.dayIndex),
+          date: new Date(Date.UTC(year, month - 1, 1 + e.dayIndex)),
+          dayKey: new Date(Date.UTC(year, month - 1, 1 + e.dayIndex)).toISOString().slice(0, 10),
           mealType: e.mealType,
           recipeId: e.recipeId,
           servings: e.servings,
@@ -117,7 +120,7 @@ export async function clearMonthMenu(year: number, month: number) {
   const { start, end } = monthRange(year, month);
   const monthKey = monthKeyOf(year, month);
   await prisma.$transaction([
-    prisma.menuEntry.deleteMany({ where: { userId, date: { gte: start, lt: end } } }),
+    prisma.menuEntry.deleteMany({ where: { userId, ...calendarRange(start, end) } }),
     prisma.shoppingListCheck.deleteMany({ where: { userId, monthKey } }),
   ]);
   revalidatePath("/menu");
@@ -149,7 +152,7 @@ export async function getShoppingList(year: number, month: number): Promise<Shop
   const { start, end } = monthRange(year, month);
 
   const entries = await prisma.menuEntry.findMany({
-    where: { userId, date: { gte: start, lt: end } },
+    where: { userId, ...calendarRange(start, end) },
     include: { recipe: { include: { ingredients: true } } },
   });
 
@@ -175,7 +178,7 @@ export async function getShoppingList(year: number, month: number): Promise<Shop
   });
 }
 
-const toggleSchema = z.object({ itemKey: z.string().min(1), checked: z.boolean() });
+const toggleSchema = z.object({ itemKey: z.string().min(1).max(200), checked: z.boolean() });
 
 export async function toggleShoppingListItem(year: number, month: number, input: unknown) {
   const userId = await requireUserId();

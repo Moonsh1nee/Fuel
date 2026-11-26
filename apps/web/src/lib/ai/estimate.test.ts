@@ -37,3 +37,9 @@ describe("createClaudeEstimator", () => {
     expect(typeof estimator.estimateMeal).toBe("function");
   });
 });
+
+it("rejects oversized provider output before resolution", () => {
+  const item = { name: "food", estimatedWeightGrams: 42, confidence: "medium" };
+  expect(() => parseEstimate({ items: Array(25).fill(item) })).toThrow();
+  expect(() => parseEstimate({ items: [{ ...item, estimatedWeightGrams: 10001 }] })).toThrow();
+});

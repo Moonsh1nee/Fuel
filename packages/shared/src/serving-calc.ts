@@ -64,3 +64,17 @@ export function sumAbsoluteMacros(components: { grams: number; per100g: MacrosPe
     { calories: 0, protein: 0, carbs: 0, fat: 0, alcohol: 0 },
   );
 }
+
+/** Concentration is known only if all constituent amounts are known. Alcohol is optionally tracked. */
+export function scaleComponentTotals(components: { grams: number; per100g: MacrosPer100g }[], factor: number): ScaledMacros {
+  const absolute = sumAbsoluteMacros(components);
+  const rounded = (value: number) => Math.round(value * factor * 10) / 10;
+  const complete = (key: keyof MacrosPer100g) => components.length > 0 && components.every(c => c.per100g[key] != null);
+  return {
+    calories: complete("caloriesPer100g") ? Math.round(absolute.calories * factor) : null,
+    protein: complete("proteinPer100g") ? rounded(absolute.protein) : null,
+    carbs: complete("carbsPer100g") ? rounded(absolute.carbs) : null,
+    fat: complete("fatPer100g") ? rounded(absolute.fat) : null,
+    alcohol: components.some(c => c.per100g.alcoholPer100g != null) ? rounded(absolute.alcohol) : null,
+  };
+}

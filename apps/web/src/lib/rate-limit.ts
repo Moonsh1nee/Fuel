@@ -1,3 +1,6 @@
+import { isIP } from "node:net";
+import { ApiError } from "./api/api-error";
+
 /**
  * In-memory token-bucket rate limiter. Resets on process restart and does not
  * share state across instances — an acceptable tradeoff for a single-process,
@@ -6,12 +9,17 @@
  */
 
 interface Bucket {
+  retentionMs: number;
   tokens: number;
   lastRefill: number;
 }
 
-const buckets = new Map<string, Bucket>();
-const STALE_MS = 10 * 60_000;
+const globalLimits = globalThis as typeof globalThis & {
+  fuelCredentialLimits?: { buckets: Map<string, Bucket>; busy: number };
+};
+const limits = globalLimits.fuelCredentialLimits ??= { buckets: new Map(), busy: 0 };
+const { buckets } = limits;
+
 
 export interface RateLimitOptions {
   capacity?: number;
@@ -25,7 +33,7 @@ export interface RateLimitResult {
 
 function pruneStale(now: number) {
   for (const [key, bucket] of buckets) {
-    if (now - bucket.lastRefill > STALE_MS) buckets.delete(key);
+    if (now - bucket.lastRefill >= bucket.retentionMs) buckets.delete(key);
   }
 }
 
@@ -38,14 +46,14 @@ export function checkRateLimit(
 
   let bucket = buckets.get(key);
   if (!bucket) {
-    bucket = { tokens: capacity, lastRefill: now };
+    bucket = { tokens: capacity, lastRefill: now, retentionMs: capacity * refillIntervalMs };
     buckets.set(key, bucket);
   } else {
     const elapsed = now - bucket.lastRefill;
     const refillCount = Math.floor(elapsed / refillIntervalMs);
     if (refillCount > 0) {
       bucket.tokens = Math.min(capacity, bucket.tokens + refillCount);
-      bucket.lastRefill = now;
+      bucket.lastRefill += refillCount * refillIntervalMs;
     }
   }
 
@@ -56,4 +64,20 @@ export function checkRateLimit(
 
   bucket.tokens -= 1;
   return { allowed: true, retryAfterMs: 0 };
+}
+
+export function clientAddress(headers: Headers, trustProxy = process.env.TRUST_PROXY_IP === "true") {
+  const ip = trustProxy && headers.get("x-real-ip");
+  return ip && isIP(ip) ? ip : "local";
+}
+
+export function allowCredentialAttempt(email: string, address: string): boolean {
+  return checkRateLimit("login-address:" + address, { capacity: 25, refillIntervalMs: 12_000 }).allowed &&
+    checkRateLimit("login-account:" + email.trim().toLowerCase()).allowed;
+}
+
+export async function withPasswordSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (limits.busy >= 4) throw new ApiError(429, "RATE_LIMITED");
+  limits.busy++;
+  try { return await work(); } finally { limits.busy--; }
 }

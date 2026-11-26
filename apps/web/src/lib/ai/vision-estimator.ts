@@ -1,8 +1,9 @@
+import { deadline } from "@/lib/deadline";
 import { MEAL_ESTIMATION_PROMPT, parseEstimate, type EstimateResult } from "./estimate";
 import { MEAL_TOOL_DESCRIPTION, MEAL_TOOL_NAME, MEAL_TOOL_PARAMETERS } from "./meal-tool";
 
 export interface VisionEstimator {
-  estimateMeal(imageBytes: Buffer, mimeType: string): Promise<EstimateResult>;
+  estimateMeal(imageBytes: Buffer, mimeType: string, signal?: AbortSignal): Promise<EstimateResult>;
 }
 
 interface AnthropicContentBlock {
@@ -30,9 +31,10 @@ const MEAL_TOOL = {
  */
 export function createClaudeEstimator(apiKey: string, model = "claude-haiku-4-5"): VisionEstimator {
   return {
-    async estimateMeal(imageBytes: Buffer, mimeType: string): Promise<EstimateResult> {
+    async estimateMeal(imageBytes: Buffer, mimeType: string, signal?: AbortSignal): Promise<EstimateResult> {
       const response = await fetch(ANTHROPIC_URL, {
         method: "POST",
+        signal: deadline(14_000, signal),
         headers: {
           "content-type": "application/json",
           "x-api-key": apiKey,

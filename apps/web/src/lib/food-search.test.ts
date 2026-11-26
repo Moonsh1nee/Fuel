@@ -62,3 +62,10 @@ describe("normalizeOffProducts", () => {
     expect(results.map((r) => r.name)).toEqual(["Хлеб", "Молоко"]);
   });
 });
+
+it("keeps unusable upstream measurements unknown and preserves measured zero", () => {
+  const food = normalizeOffProduct({ product_name: "Sample", nutriments: {
+    "energy-kcal_100g": Infinity, proteins_100g: -2, fat_100g: 0, carbohydrates_100g: 5,
+  } });
+  expect(food).toMatchObject({ caloriesPer100g: null, proteinPer100g: null, fatPer100g: 0, carbsPer100g: 5 });
+});

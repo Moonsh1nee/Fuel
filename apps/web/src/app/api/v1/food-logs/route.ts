@@ -1,20 +1,16 @@
 import { requireApiUser } from "@/lib/auth-helpers";
 import { handleRoute } from "@/lib/api/handle-route";
-import { createFoodLog, listFoodLogs } from "@/lib/services/food-log.service";
+import { localCalendarDay } from "@fuel/shared";
+import { createFoodLog, listFoodLogs, recentFoodLogs } from "@/lib/services/food-log.service";
 
-function parseDateOrToday(value: string | null): Date {
-  if (!value) return new Date();
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return new Date();
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
 
 /** GET /api/v1/food-logs?date=YYYY-MM-DD - the day's logs (local midnight convention). */
 export async function GET(request: Request) {
   return handleRoute(async () => {
     const userId = await requireApiUser(request);
-    const date = new URL(request.url).searchParams.get("date");
-    return listFoodLogs(userId, parseDateOrToday(date));
+    const query = new URL(request.url).searchParams;
+    if (query.get("recent") === "1") return recentFoodLogs(userId);
+    return listFoodLogs(userId, query.get("date") ?? localCalendarDay());
   });
 }
 

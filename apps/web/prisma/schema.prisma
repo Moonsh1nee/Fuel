@@ -34,6 +34,7 @@ model User {
   emailVerified DateTime?
   image         String?
   passwordHash  String?
+  sessionVersion Int @default(0)
 
   accounts Account[]
   sessions Session[]
@@ -150,6 +151,10 @@ model FoodLog {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  dayKey      String? @db.VarChar(10)
+  deletedAt   DateTime?
+  aiItemId    String? @unique
+  aiItem      AiEstimateItem? @relation(fields: [aiItemId], references: [id], onDelete: SetNull)
   date        DateTime
   mealType    MealType
   name        String
@@ -165,6 +170,7 @@ model FoodLog {
 
   createdAt DateTime @default(now())
 
+  @@index([userId, dayKey])
   @@index([userId, date])
 }
 
@@ -268,7 +274,8 @@ model MenuEntry {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  date     DateTime // local midnight, same convention as FoodLog.date
+  dayKey   String? @db.VarChar(10)
+  date     DateTime
   mealType MealType
   recipeId String
   recipe   Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
@@ -276,6 +283,7 @@ model MenuEntry {
 
   createdAt DateTime @default(now())
 
+  @@index([userId, dayKey])
   @@index([userId, date])
 }
 
@@ -339,6 +347,7 @@ model WorkoutLog {
   planId String?
   plan   WorkoutPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
 
+  dayKey          String? @db.VarChar(10)
   date            DateTime
   durationMinutes Int?
   notes           String?
@@ -351,6 +360,7 @@ model WorkoutLog {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([userId, dayKey])
   @@index([userId, date])
 }
 
@@ -418,6 +428,7 @@ model ApiToken {
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
+  sessionVersion Int @default(0)
   tokenHash  String   @unique
   expiresAt  DateTime
   lastUsedAt DateTime?
@@ -463,6 +474,8 @@ model AiEstimate {
   model     String
   createdAt DateTime @default(now())
 
+  confirmedAt DateTime?
+  confirmedCount Int?
   items AiEstimateItem[]
 
   @@index([userId, createdAt])
@@ -479,6 +492,10 @@ model AiEstimateItem {
   // pending | confirmed | manual | rejected
   status               String @default("pending")
 
+  source String?
+  per100g Json?
+  manualPer100g Json?
+  log FoodLog?
   resolvedCustomFoodId String?
   resolvedBarcode      String?
   resolvedCalories     Float?
@@ -490,4 +507,18 @@ model AiEstimateItem {
   createdAt DateTime @default(now())
 
   @@index([estimateId])
+}
+
+// UTC-day reservations, including failed provider calls that may still incur cost.
+model AiDailyUsage {
+  day String @db.VarChar(10)
+  scope String
+  calls Int
+  @@id([day, scope])
+}
+
+model AiProviderLease {
+  id String @id
+  expiresAt DateTime
+  @@index([expiresAt])
 }

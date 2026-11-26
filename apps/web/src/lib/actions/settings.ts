@@ -5,7 +5,7 @@ import { z } from "zod";
 import argon2 from "argon2";
 import { requireUser as requireUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, withPasswordSlot } from "@/lib/rate-limit";
 
 
 const updateProfileSchema = z.object({
@@ -25,7 +25,7 @@ export async function updateProfile(input: unknown) {
 }
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
+  currentPassword: z.string().min(1).max(200),
   newPassword: z.string().min(8).max(200),
 });
 
@@ -48,13 +48,19 @@ export async function changePassword(input: unknown) {
     select: { passwordHash: true },
   });
 
-  if (!user.passwordHash || !(await argon2.verify(user.passwordHash, data.currentPassword))) {
+  const currentHash = user.passwordHash;
+  if (!currentHash || !(await withPasswordSlot(() => argon2.verify(currentHash, data.currentPassword)))) {
     throw new Error("Неверный текущий пароль");
   }
 
-  const passwordHash = await argon2.hash(data.newPassword);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash },
+  const passwordHash = await withPasswordSlot(() => argon2.hash(data.newPassword));
+  await prisma.$transaction(async tx => {
+    const result = await tx.user.updateMany({
+      where: { id: userId, passwordHash: currentHash },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    });
+    if (!result.count) throw new Error("Password has changed. Please sign in again.");
+    await tx.apiToken.deleteMany({ where: { userId } });
+    await tx.session.deleteMany({ where: { userId } });
   });
 }

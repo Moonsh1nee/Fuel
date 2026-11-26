@@ -11,25 +11,25 @@ const mealTypeSchema = z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]);
 
 const recipeIngredientSchema = z.object({
   name: z.string().min(1).max(200),
-  grams: z.number().positive(),
-  caloriesPer100g: z.number().min(0).optional(),
-  proteinPer100g: z.number().min(0).optional(),
-  carbsPer100g: z.number().min(0).optional(),
-  fatPer100g: z.number().min(0).optional(),
-  alcoholPer100g: z.number().min(0).optional(),
+  grams: z.number().positive().max(100000),
+  caloriesPer100g: z.number().min(0).max(10000).optional(),
+  proteinPer100g: z.number().min(0).max(10000).optional(),
+  carbsPer100g: z.number().min(0).max(10000).optional(),
+  fatPer100g: z.number().min(0).max(10000).optional(),
+  alcoholPer100g: z.number().min(0).max(10000).optional(),
 });
 
 const recipeSchema = z.object({
   name: z.string().min(1).max(150),
   description: z.string().max(500).optional(),
   mealType: mealTypeSchema,
-  servings: z.number().int().min(1),
+  servings: z.number().int().min(1).max(1000),
   instructions: z.string().min(1).max(4000),
-  prepMinutes: z.number().int().min(0).optional(),
-  cookMinutes: z.number().int().min(0).optional(),
+  prepMinutes: z.number().int().min(0).max(10000).optional(),
+  cookMinutes: z.number().int().min(0).max(10000).optional(),
   // A single-ingredient recipe (e.g. "2 boiled eggs") is legitimate, unlike
   // a 1-component CustomFood which wouldn't really be a "combo" - min 1, not 2.
-  ingredients: z.array(recipeIngredientSchema).min(1),
+  ingredients: z.array(recipeIngredientSchema).min(1).max(100),
 });
 
 function toPer100gInputs(ingredients: z.infer<typeof recipeIngredientSchema>[]) {

@@ -63,13 +63,13 @@ describe("computeRecipeMacrosPerServing", () => {
     });
   });
 
-  it("treats a component's null macro fields as zero contribution, not a crash", () => {
+  it("keeps a nutrient unknown when any ingredient lacks its measurement", () => {
     const sparse: RecipeIngredientInput = {
       grams: 100,
       per100g: { caloriesPer100g: 40, proteinPer100g: null, carbsPer100g: null, fatPer100g: null },
     };
     const result = computeRecipeMacrosPerServing([sparse, RICE], 2);
-    expect(Number.isNaN(result.protein)).toBe(false);
+    expect(result.protein).toBeNull();
     expect(result.calories).not.toBeNull();
   });
 });

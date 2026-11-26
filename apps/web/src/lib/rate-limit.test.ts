@@ -41,3 +41,11 @@ describe("checkRateLimit", () => {
     expect(checkRateLimit("test:key-b", opts).allowed).toBe(false);
   });
 });
+
+it("keeps an exhausted slow-refilling registration bucket until a full interval", () => {
+  vi.useFakeTimers();
+  const opts = { capacity: 3, refillIntervalMs: 20 * 60_000 };
+  for (let i = 0; i < 3; i++) checkRateLimit("registration-retention", opts);
+  vi.advanceTimersByTime(11 * 60_000);
+  expect(checkRateLimit("registration-retention", opts).allowed).toBe(false);
+});

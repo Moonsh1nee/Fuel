@@ -1,3 +1,4 @@
+import { deadline } from "@/lib/deadline";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { normalizeOffProducts, type OffProduct } from "@/lib/food-search";
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
 
   let response: Response;
   try {
-    response = await fetch(url, { next: { revalidate: 86400 } });
+    response = await fetch(url, { signal: deadline(5000, request.signal), next: { revalidate: 86400 } });
   } catch (err) {
     logger.error({ err, query }, "Open Food Facts search request failed");
     return NextResponse.json({ error: "Open Food Facts unavailable" }, { status: 502 });

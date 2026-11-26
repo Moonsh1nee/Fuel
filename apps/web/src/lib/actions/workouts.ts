@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser as requireUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
-import { computeVolume, evaluateRecord } from "@fuel/shared";
+import type { Prisma } from "@prisma/client";
+import { calendarRange, dayKey, daySchema } from "@/lib/calendar";
+import { calendarDayDate, computeVolume, evaluateRecord } from "@fuel/shared";
 
 
 // --- Workout plans ---
@@ -48,9 +50,9 @@ export async function deleteWorkoutPlan(id: string) {
 const planExerciseSchema = z.object({
   name: z.string().min(1).max(150),
   muscleGroup: z.string().max(100).optional(),
-  sets: z.number().int().min(1).optional(),
-  repsPerSet: z.number().int().min(1).optional(),
-  weightKg: z.number().min(0).optional(),
+  sets: z.number().int().min(1).max(10000).optional(),
+  repsPerSet: z.number().int().min(1).max(10000).optional(),
+  weightKg: z.number().min(0).max(10000).optional(),
   orderInPlan: z.number().int().min(0).default(0),
   notes: z.string().max(500).optional(),
 });
@@ -79,40 +81,43 @@ export async function deletePlanExercise(id: string) {
 const exerciseSetSchema = z.object({
   name: z.string().min(1).max(150),
   muscleGroup: z.string().max(100).optional(),
-  sets: z.number().int().min(1).optional(),
-  repsPerSet: z.number().int().min(1).optional(),
-  weightKg: z.number().min(0).optional(),
+  sets: z.number().int().min(1).max(10000).optional(),
+  repsPerSet: z.number().int().min(1).max(10000).optional(),
+  weightKg: z.number().min(0).max(10000).optional(),
   notes: z.string().max(500).optional(),
 });
 
 const workoutLogSchema = z.object({
-  planId: z.string().optional(),
-  date: z.coerce.date(),
-  durationMinutes: z.number().int().min(1).optional(),
+  planId: z.string().min(1).max(128).optional(),
+  date: daySchema,
+  durationMinutes: z.number().int().min(1).max(10000).optional(),
   notes: z.string().max(500).optional(),
-  exercises: z.array(exerciseSetSchema).default([]),
+  exercises: z.array(exerciseSetSchema).max(100).default([]),
 });
 
 export async function listWorkoutLogs(limit = 30) {
   const userId = await requireUserId();
-  return prisma.workoutLog.findMany({
+  const rows = await prisma.workoutLog.findMany({
     where: { userId },
-    include: { exerciseLogs: true, plan: { select: { name: true } } },
+    include: { exerciseLogs: true, plan: { select: { name: true, userId: true } } },
     orderBy: { date: "desc" },
-    take: limit,
+    take: z.number().int().min(1).max(200).parse(limit),
   });
+  return rows.map(row => ({ ...row, plan: row.plan?.userId === userId ? { name: row.plan.name } : null }));
 }
 
-export async function listWorkoutLogsRange(start: Date, end: Date) {
+export async function listWorkoutLogsRange(start: Date | string, end: Date | string) {
   const userId = await requireUserId();
-  return prisma.workoutLog.findMany({
-    where: { userId, date: { gte: start, lt: end } },
+  const rows = await prisma.workoutLog.findMany({
+    where: { userId, ...calendarRange(dayKey(start), dayKey(end)) },
     include: { exerciseLogs: true },
     orderBy: { date: "asc" },
   });
+  return rows.map(row => ({ ...row, dayKey: row.dayKey ?? row.date.toISOString().slice(0, 10) }));
 }
 
 async function detectAndRecordPersonalRecord(
+  tx: Prisma.TransactionClient,
   userId: string,
   workoutLogId: string,
   exercise: z.infer<typeof exerciseSetSchema>,
@@ -122,7 +127,7 @@ async function detectAndRecordPersonalRecord(
 
   const candidateValue = computeVolume(exercise.weightKg, exercise.repsPerSet, exercise.sets);
 
-  const priorBest = await prisma.personalRecord.findFirst({
+  const priorBest = await tx.personalRecord.findFirst({
     where: { userId, exerciseName: exercise.name, recordType: "max_volume" },
     orderBy: { value: "desc" },
   });
@@ -130,7 +135,7 @@ async function detectAndRecordPersonalRecord(
   const { isNewRecord } = evaluateRecord(candidateValue, priorBest?.value ?? null);
   if (!isNewRecord) return;
 
-  await prisma.personalRecord.create({
+  await tx.personalRecord.create({
     data: {
       userId,
       exerciseName: exercise.name,
@@ -147,18 +152,18 @@ export async function createWorkoutLog(input: unknown) {
   const userId = await requireUserId();
   const { exercises, ...data } = workoutLogSchema.parse(input);
 
-  const log = await prisma.workoutLog.create({
-    data: {
-      ...data,
-      userId,
-      exerciseLogs: { create: exercises },
-    },
-    include: { exerciseLogs: true },
+  const log = await prisma.$transaction(async tx => {
+    if (data.planId && !await tx.workoutPlan.findFirst({ where: { id: data.planId, userId }, select: { id: true } })) {
+      throw new Error("NOT_FOUND");
+    }
+    const date = calendarDayDate(data.date);
+    const row = await tx.workoutLog.create({
+      data: { ...data, userId, date, dayKey: data.date, exerciseLogs: { create: exercises } },
+      include: { exerciseLogs: true },
+    });
+    for (const exercise of exercises) await detectAndRecordPersonalRecord(tx, userId, row.id, exercise, date);
+    return row;
   });
-
-  for (const exercise of exercises) {
-    await detectAndRecordPersonalRecord(userId, log.id, exercise, data.date);
-  }
 
   revalidatePath("/workouts");
   revalidatePath("/dashboard");
@@ -203,43 +208,53 @@ export async function createExerciseTemplate(input: unknown) {
 // --- Personal records (manual entry) ---
 
 const personalRecordSchema = z.object({
-  exerciseTemplateId: z.string().optional(),
+  exerciseTemplateId: z.string().min(1).max(128).optional(),
   exerciseName: z.string().min(1).max(200),
   recordType: z.enum(["max_weight", "max_reps", "max_volume"]),
-  value: z.number(),
+  value: z.number().positive().max(10000000),
   unit: z.string().min(1).max(20),
-  achievedAt: z.coerce.date(),
-  workoutLogId: z.string().optional(),
+  achievedAt: daySchema.transform(calendarDayDate),
+  workoutLogId: z.string().min(1).max(128).optional(),
   notes: z.string().max(500).optional(),
 });
 
 export async function listPersonalRecords() {
   const userId = await requireUserId();
-  return prisma.personalRecord.findMany({
+  const rows = await prisma.personalRecord.findMany({
     where: { userId },
-    include: { exerciseTemplate: { select: { name: true } } },
+    include: { exerciseTemplate: { select: { name: true, userId: true, isSystem: true } } },
     orderBy: { achievedAt: "desc" },
   });
+  return rows.map(row => ({ ...row, exerciseTemplate: row.exerciseTemplate && (row.exerciseTemplate.userId === userId || row.exerciseTemplate.isSystem) ? { name: row.exerciseTemplate.name } : null }));
 }
 
 export async function createPersonalRecord(input: unknown) {
   const userId = await requireUserId();
   const data = personalRecordSchema.parse(input);
 
-  const priorBest = await prisma.personalRecord.findFirst({
-    where: {
-      userId,
-      recordType: data.recordType,
-      ...(data.exerciseTemplateId
-        ? { exerciseTemplateId: data.exerciseTemplateId }
-        : { exerciseName: data.exerciseName }),
-    },
-    orderBy: { value: "desc" },
+  const result = await prisma.$transaction(async tx => {
+    if (data.exerciseTemplateId && !await tx.exerciseTemplate.findFirst({
+      where: { id: data.exerciseTemplateId, OR: [{ userId }, { isSystem: true }] }, select: { id: true },
+    })) throw new Error("NOT_FOUND");
+    if (data.workoutLogId && !await tx.workoutLog.findFirst({
+      where: { id: data.workoutLogId, userId }, select: { id: true },
+    })) throw new Error("NOT_FOUND");
+    const priorBest = await tx.personalRecord.findFirst({
+      where: {
+        userId,
+        recordType: data.recordType,
+        ...(data.exerciseTemplateId
+          ? { exerciseTemplateId: data.exerciseTemplateId }
+          : { exerciseName: data.exerciseName }),
+      },
+      orderBy: { value: "desc" },
+    });
+
+    const { isNewRecord } = evaluateRecord(data.value, priorBest?.value ?? null);
+
+    const record = await tx.personalRecord.create({ data: { ...data, userId } });
+    return { record, isNewRecord, previousRecord: priorBest };
   });
-
-  const { isNewRecord } = evaluateRecord(data.value, priorBest?.value ?? null);
-
-  const record = await prisma.personalRecord.create({ data: { ...data, userId } });
   revalidatePath("/workouts");
-  return { record, isNewRecord, previousRecord: priorBest ?? null };
+  return result;
 }

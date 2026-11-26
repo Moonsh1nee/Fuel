@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser as requireUserId } from "@/lib/auth-helpers";
 import {
+  recentFoodLogs, restoreFoodLog as restoreLog, updateFoodLog as updateLog, repeatFoodLog as repeatLog,
   createFoodLog as createFoodLogService,
   deleteFoodLog as deleteFoodLogService,
   getDailyMacroSummary as getDailyMacroSummaryService,
@@ -57,10 +58,15 @@ export async function deleteNutritionPlan(id: string) {
 
 export async function setActiveNutritionPlan(id: string) {
   const userId = await requireUserId();
-  await prisma.$transaction([
-    prisma.nutritionPlan.updateMany({ where: { userId, isActive: true }, data: { isActive: false } }),
-    prisma.nutritionPlan.updateMany({ where: { id, userId }, data: { isActive: true } }),
-  ]);
+  await prisma.$transaction(async tx => {
+    // Two first-time selections must serialize even when there is no active plan to lock.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const selected = await tx.nutritionPlan.findFirst({ where: { id, userId }, select: { id: true } });
+    if (!selected) throw new Error("Plan not found");
+
+    await tx.nutritionPlan.updateMany({ where: { userId, isActive: true, id: { not: id } }, data: { isActive: false } });
+    await tx.nutritionPlan.update({ where: { id, userId }, data: { isActive: true } });
+  });
   revalidatePath("/nutrition");
   revalidatePath("/dashboard");
 }
@@ -98,12 +104,12 @@ export async function deleteMealTemplate(id: string) {
 
 // --- Food log (delegates to the shared food-log service) ---
 
-export async function listFoodLogs(date: Date) {
+export async function listFoodLogs(date: Date | string) {
   const userId = await requireUserId();
   return listFoodLogsService(userId, date);
 }
 
-export async function listFoodLogsRange(start: Date, end: Date) {
+export async function listFoodLogsRange(start: Date | string, end: Date | string) {
   const userId = await requireUserId();
   return listFoodLogsRangeService(userId, start, end);
 }
@@ -123,7 +129,30 @@ export async function deleteFoodLog(id: string) {
   revalidatePath("/dashboard");
 }
 
-export async function getDailyMacroSummary(date: Date) {
+export async function getDailyMacroSummary(date: Date | string) {
   const userId = await requireUserId();
   return getDailyMacroSummaryService(userId, date);
+}
+
+export async function listRecentFoodLogs(limit = 12) {
+  return recentFoodLogs(await requireUserId(), limit);
+}
+function refreshDiary() {
+  revalidatePath("/nutrition");
+  revalidatePath("/dashboard");
+}
+export async function restoreFoodLog(id: string) {
+  const log = await restoreLog(await requireUserId(), id);
+  refreshDiary();
+  return log;
+}
+export async function updateFoodLog(id: string, input: unknown) {
+  const log = await updateLog(await requireUserId(), id, input);
+  refreshDiary();
+  return log;
+}
+export async function repeatFoodLog(id: string, date: string, mealType: string) {
+  const log = await repeatLog(await requireUserId(), id, { date, mealType });
+  refreshDiary();
+  return log;
 }

@@ -54,14 +54,13 @@ describe("computeCompositeMacros", () => {
     });
   });
 
-  it("treats a component's null macro fields as zero contribution, not a crash", () => {
+  it("keeps a nutrient unknown when any ingredient lacks its measurement", () => {
     const sparse: CompositeComponentInput = {
       grams: 100,
       per100g: { caloriesPer100g: 40, proteinPer100g: null, carbsPer100g: null, fatPer100g: null },
     };
     const result = computeCompositeMacros([sparse, MILK]);
-    expect(Number.isNaN(result.per100g.proteinPer100g)).toBe(false);
-    // milk alone contributes all the protein/carbs/fat, coffee-substitute contributes 0
+    expect(result.per100g.proteinPer100g).toBeNull();
     expect(result.totalGrams).toBe(200);
   });
 

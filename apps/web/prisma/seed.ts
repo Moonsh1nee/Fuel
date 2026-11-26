@@ -2,7 +2,7 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import argon2 from "argon2";
-import { computeRecipeMacrosPerServing } from "@fuel/shared";
+import { localCalendarDay, computeRecipeMacrosPerServing } from "@fuel/shared";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is not set");
@@ -61,6 +61,7 @@ async function seedDemoUser() {
       data: [
         {
           userId: user.id,
+          dayKey: localCalendarDay(today),
           date: today,
           mealType: "BREAKFAST",
           name: "Овсянка с бананом",
@@ -71,6 +72,7 @@ async function seedDemoUser() {
         },
         {
           userId: user.id,
+          dayKey: localCalendarDay(today),
           date: today,
           mealType: "LUNCH",
           name: "Куриная грудка с рисом",
@@ -88,6 +90,7 @@ async function seedDemoUser() {
     await prisma.workoutLog.create({
       data: {
         userId: user.id,
+        dayKey: localCalendarDay(),
         date: new Date(),
         durationMinutes: 60,
         notes: "Верх тела",
@@ -100,7 +103,7 @@ async function seedDemoUser() {
     });
   }
 
-  console.log(`Seeded demo user: ${email} / demo12345`);
+  console.log("Demo user seeded");
 }
 
 interface SeedIngredient {

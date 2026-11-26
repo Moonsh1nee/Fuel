@@ -9,6 +9,7 @@ function localDateKey(date: Date): string {
 
 export interface WorkoutLogInput {
   date: Date;
+  dayKey?: string | null;
   exerciseLogs: { sets: number | null; repsPerSet: number | null; weightKg: number | null }[];
 }
 
@@ -33,7 +34,12 @@ export function buildWeeklyVolumeTrend(logs: WorkoutLogInput[], start: Date, wee
     const weekEnd = new Date(weekStart);
     weekEnd.setDate(weekEnd.getDate() + 7);
 
-    const logsInWeek = logs.filter((log) => log.date >= weekStart && log.date < weekEnd);
+    const weekLabel = localDateKey(weekStart);
+    const nextWeekLabel = localDateKey(weekEnd);
+    const logsInWeek = logs.filter(log => {
+      const day = log.dayKey ?? localDateKey(log.date);
+      return day >= weekLabel && day < nextWeekLabel;
+    });
 
     let totalVolume = 0;
     for (const log of logsInWeek) {
@@ -44,7 +50,7 @@ export function buildWeeklyVolumeTrend(logs: WorkoutLogInput[], start: Date, wee
       }
     }
 
-    points.push({ weekLabel: localDateKey(weekStart), totalVolume, sessionCount: logsInWeek.length });
+    points.push({ weekLabel, totalVolume, sessionCount: logsInWeek.length });
   }
 
   return points;
@@ -69,5 +75,9 @@ export function buildRecordProgression(
     .filter((r) => r.exerciseName === exerciseName && r.recordType === recordType)
     .slice()
     .sort((a, b) => a.achievedAt.getTime() - b.achievedAt.getTime())
-    .map((r) => ({ dateLabel: localDateKey(r.achievedAt), value: r.value }));
+    .map(({ achievedAt, value }) => {
+      const instant = achievedAt.toISOString();
+      const dateLabel = instant.endsWith("T00:00:00.000Z") ? instant.slice(0, 10) : localDateKey(achievedAt);
+      return { dateLabel, value };
+    });
 }

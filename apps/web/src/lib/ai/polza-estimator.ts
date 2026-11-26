@@ -1,3 +1,4 @@
+import { deadline } from "@/lib/deadline";
 import { MEAL_ESTIMATION_PROMPT, parseEstimate, type EstimateResult } from "./estimate";
 import {
   MEAL_TOOL_DESCRIPTION,
@@ -6,7 +7,7 @@ import {
 } from "./meal-tool";
 
 export interface VisionEstimator {
-  estimateMeal(imageBytes: Buffer, mimeType: string): Promise<EstimateResult>;
+  estimateMeal(imageBytes: Buffer, mimeType: string, signal?: AbortSignal): Promise<EstimateResult>;
 }
 
 export interface OpenAiToolCall {
@@ -71,9 +72,10 @@ export function createPolzaEstimator({
   baseUrl = "https://polza.ai/api/v1",
 }: PolzaEstimatorOptions): VisionEstimator {
   return {
-    async estimateMeal(imageBytes: Buffer, mimeType: string): Promise<EstimateResult> {
+    async estimateMeal(imageBytes: Buffer, mimeType: string, signal?: AbortSignal): Promise<EstimateResult> {
       const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
+        signal: deadline(14_000, signal),
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${apiKey}`,
@@ -108,8 +110,7 @@ export function createPolzaEstimator({
       });
 
       if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(`Polza request failed (${response.status}): ${detail.slice(0, 300)}`);
+        throw new Error("AI provider returned HTTP " + response.status);
       }
 
       return parseOpenAiMealResponse((await response.json()) as OpenAiChatResponse);

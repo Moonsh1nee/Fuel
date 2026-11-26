@@ -28,12 +28,13 @@ export interface IssuedApiToken {
 export async function issueApiToken(
   userId: string,
   name: string,
-  ttlDays = 365,
+  sessionVersion: number,
+  ttlDays = 30,
 ): Promise<IssuedApiToken> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
   const record = await prisma.apiToken.create({
-    data: { userId, name, tokenHash: hashToken(token), expiresAt },
+    data: { userId, name, sessionVersion, tokenHash: hashToken(token), expiresAt },
     select: { id: true },
   });
   return { id: record.id, token };
@@ -60,23 +61,28 @@ export async function requireApiOrSessionUser(request: Request): Promise<string>
 }
 
 export async function requireApiUser(request: Request): Promise<string> {
+  return (await requireBearerToken(request)).userId;
+}
+
+export async function requireBearerToken(request: Request) {
   const header = request.headers.get("authorization") ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(header);
+  const match = /^Bearer\s+([A-Za-z0-9_-]{43})$/i.exec(header);
   if (!match) throw new Error("Unauthorized");
 
   const tokenHash = hashToken(match[1]);
-  const apiToken = await prisma.apiToken.findUnique({ where: { tokenHash } });
+  const apiToken = await prisma.apiToken.findUnique({ where: { tokenHash }, include: { user: { select: { sessionVersion: true } } } });
   if (!apiToken) throw new Error("Unauthorized");
 
-  if (apiToken.expiresAt.getTime() <= Date.now()) {
+  if (apiToken.expiresAt.getTime() <= Date.now() || apiToken.sessionVersion !== apiToken.user.sessionVersion) {
     await prisma.apiToken.deleteMany({ where: { id: apiToken.id } });
     throw new Error("Unauthorized");
   }
 
-  await prisma.apiToken.update({
+  const used = await prisma.apiToken.updateMany({
     where: { id: apiToken.id },
     data: { lastUsedAt: new Date() },
   });
 
-  return apiToken.userId;
+  if (used.count !== 1) throw new Error("Unauthorized");
+  return { userId: apiToken.userId, id: apiToken.id };
 }

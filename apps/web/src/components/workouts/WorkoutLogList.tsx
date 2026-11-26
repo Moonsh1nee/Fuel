@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { deleteWorkoutLog } from "@/lib/actions/workouts";
 
-const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
+const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
 
 export interface WorkoutLogItem {
   id: string;
   date: Date | string;
+  dayKey?: string | null;
   durationMinutes: number | null;
   notes: string | null;
   exerciseLogs: { id: string; name: string; sets: number | null; repsPerSet: number | null; weightKg: number | null }[];
@@ -48,7 +49,7 @@ export function WorkoutLogList({ logs, onChanged }: { logs: WorkoutLogItem[]; on
           <CardContent className="flex items-start justify-between gap-3 py-3">
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">
-                {dateFormatter.format(new Date(log.date))}
+                {dateFormatter.format(new Date(log.dayKey ?? log.date))}
                 {log.durationMinutes ? ` · ${log.durationMinutes} мин` : ""}
               </span>
               <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
@@ -66,7 +67,7 @@ export function WorkoutLogList({ logs, onChanged }: { logs: WorkoutLogItem[]; on
               variant="ghost"
               size="icon-sm"
               disabled={isPending}
-              onClick={() => onDelete(log.id)}
+              aria-label={"Удалить тренировку за "+dateFormatter.format(new Date(log.dayKey ?? log.date))} onClick={() => onDelete(log.id)}
             >
               <Trash2 className="h-4 w-4" />
             </Button>

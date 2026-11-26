@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
   DropdownMenu,
@@ -17,7 +18,7 @@ export function UserMenu({ name, email }: { name: string | null; email: string }
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm transition-colors hover:bg-muted">
+      <DropdownMenuTrigger aria-label="Меню аккаунта" className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm transition-colors hover:bg-muted">
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
           {initial}
         </span>
@@ -28,6 +29,7 @@ export function UserMenu({ name, email }: { name: string | null; email: string }
           <DropdownMenuLabel>{email}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/settings" />}>Настройки</DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
           onClick={() => signOut({ redirectTo: "/login" })}

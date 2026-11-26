@@ -8,7 +8,7 @@ export interface NavLink {
 }
 
 export const NAV_LINKS: NavLink[] = [
-  { href: "/dashboard", label: "Дашборд", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Сводка", icon: LayoutDashboard },
   { href: "/nutrition", label: "Питание", icon: Apple },
   { href: "/recipes", label: "Рецепты", icon: ChefHat },
   { href: "/menu", label: "Меню", icon: CalendarDays },

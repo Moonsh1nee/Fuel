@@ -66,16 +66,16 @@ function AddExerciseDialog({ onCreated }: { onCreated: () => void }) {
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Название</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="ExerciseLibraryBrowser-name">Название</Label>
+            <Input id="ExerciseLibraryBrowser-name" name="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Группа мышц</Label>
-            <Input value={muscleGroup} onChange={(e) => setMuscleGroup(e.target.value)} />
+            <Label htmlFor="ExerciseLibraryBrowser-muscleGroup">Группа мышц</Label>
+            <Input id="ExerciseLibraryBrowser-muscleGroup" name="muscleGroup" value={muscleGroup} onChange={(e) => setMuscleGroup(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Инвентарь</Label>
-            <Input value={equipment} onChange={(e) => setEquipment(e.target.value)} />
+            <Label htmlFor="ExerciseLibraryBrowser-equipment">Инвентарь</Label>
+            <Input id="ExerciseLibraryBrowser-equipment" name="equipment" value={equipment} onChange={(e) => setEquipment(e.target.value)} />
           </div>
           <Button
             type="button"

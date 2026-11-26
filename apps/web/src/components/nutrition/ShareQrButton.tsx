@@ -3,46 +3,30 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-interface SharePayload {
-  deepLink: string;
-  qrDataUrl: string;
-}
+interface SharePayload { deepLink:string; qrDataUrl:string }
 
-/**
- * Shows a QR code that deep-links into the Expo app at fuel://food/:id.
- * Kept inline (no modal) so it works regardless of dialog API differences.
- */
-export function ShareQrButton({ foodId }: { foodId: string }) {
-  const [payload, setPayload] = useState<SharePayload | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function toggle() {
-    if (payload) {
-      setPayload(null);
-      return;
-    }
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/v1/foods/${foodId}/share`);
-      const body = (await response.json()) as { ok: boolean; data?: SharePayload };
-      if (body.ok && body.data) setPayload(body.data);
-    } finally {
-      setBusy(false);
-    }
+export function ShareQrButton({id,kind,label}:{id:string;kind:"recipes"|"foods";label:string}){
+  const [payload,setPayload]=useState<SharePayload|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function toggle(){
+    if(payload){setPayload(null);return;}
+    setBusy(true);setError("");
+    try{
+      const res=await fetch("/api/v1/"+kind+"/"+encodeURIComponent(id)+"/share");
+      const body=await res.json() as {data?:SharePayload;ok:boolean};
+      if(!res.ok || !body.ok || !body.data) throw new Error();
+      setPayload(body.data);
+    }catch{setError("Не удалось получить QR-код. Попробуй ещё раз.");}
+    finally{setBusy(false);}
   }
-
-  return (
-    <div className="flex flex-col items-end gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={toggle} disabled={busy}>
-        {payload ? "Скрыть QR" : "QR"}
-      </Button>
-      {payload && (
-        <div className="flex flex-col items-center gap-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={payload.qrDataUrl} alt="QR-код продукта" width={160} height={160} />
-          <span className="text-[10px] text-muted-foreground">{payload.deepLink}</span>
-        </div>
-      )}
-    </div>
-  );
+  return <div className="min-w-0 space-y-1">
+    <Button type="button" variant="outline" size="sm" aria-label={"QR-код · "+label} aria-expanded={!!payload} disabled={busy} onClick={toggle}>{busy?"Загрузка…":payload?"Скрыть QR":"QR"}</Button>
+    {error && <p role="alert" className="text-sm">{error}</p>}
+    {payload && <div className="max-w-40 space-y-1">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={payload.qrDataUrl} alt={"QR-код · "+label} width={160} height={160}/>
+      <a className="text-sm text-primary underline" href={payload.deepLink}>Открыть в приложении</a>
+    </div>}
+  </div>;
 }

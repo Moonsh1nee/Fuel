@@ -1,5 +1,6 @@
 "use client";
 
+import { localCalendarDay } from "@fuel/shared";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,7 @@ const selectClass =
   "flex h-10 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40";
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localCalendarDay();
 }
 
 export function GoalsSection({ initialData }: { initialData: GoalsData }) {
@@ -100,6 +101,8 @@ export function GoalsSection({ initialData }: { initialData: GoalsData }) {
     try {
       await removeWeight(id);
       applyData(await getGoalsData());
+    } catch {
+      setStatus("Не удалось удалить запись веса.");
     } finally {
       setBusy(false);
     }
@@ -112,7 +115,7 @@ export function GoalsSection({ initialData }: { initialData: GoalsData }) {
       <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <h2 className="mb-1 text-lg font-semibold">Профиль и цель</h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          По этим данным считается BMR, TDEE и безопасный дневной коридор калорий.
+          Расход в покое (BMR) и с учётом активности (TDEE) помогают рассчитать дневной коридор калорий.
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -157,7 +160,7 @@ export function GoalsSection({ initialData }: { initialData: GoalsData }) {
           <Button onClick={handleSaveProfile} disabled={busy}>
             Сохранить цели
           </Button>
-          {status && <span className="text-sm text-muted-foreground">{status}</span>}
+          {status && <span role="status" className="text-sm text-muted-foreground">{status}</span>}
         </div>
       </section>
 

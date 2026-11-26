@@ -1,34 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  api,
-  describeApiError,
-  unwrap,
-  type AiEstimate,
-  type ApiEnvelope,
-  type DaySummary,
-  type NormalizedFood,
-} from "@/lib/api";
+import { unwrap, type AiEstimate, type ApiEnvelope, type DaySummary, type NormalizedFood } from "./api";
+import { useAccount } from "./auth";
+import { accountKey, type ConfirmItem, type Meal, type ProfileInput } from "./mobile-state";
 
-export function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-export function useDaySummary(date: string) {
+export function useResource<T>(key: string[], path: string, enabled = true) {
+  const { user, client } = useAccount();
   return useQuery({
-    queryKey: ["day", date],
-    queryFn: async () => {
-      const response = await api.get<ApiEnvelope<DaySummary>>(`/days/${date}`);
+    queryKey: accountKey(user.id, ...key), enabled,
+    queryFn: async ({ signal }) => {
+      const response = await client.get<ApiEnvelope<T>>(path, { signal });
       return unwrap(response.data);
     },
   });
 }
 
-export interface FoodLogInput {
+export function useDaySummary(date: string) {
+  return useResource<DaySummary>(["day", date], "/days/" + date);
+}
+
+interface FoodLogInput {
   date: string;
-  mealType: string;
+  mealType: Meal;
   name: string;
   calories?: number;
   protein?: number;
@@ -39,152 +31,89 @@ export interface FoodLogInput {
 }
 
 export function useAddFoodLog() {
-  const queryClient = useQueryClient();
+  const { client, user } = useAccount();
+  const cache = useQueryClient();
   return useMutation({
-    mutationFn: async (input: FoodLogInput) => {
-      const response = await api.post("/food-logs", input);
-      return unwrap(response.data);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["day"] }),
-    onError: (error) => {
-      throw new Error(describeApiError(error));
-    },
+    mutationFn: async (input: FoodLogInput) => unwrap((await client.post("/food-logs", input)).data),
+    onSuccess: (_data, input) => cache.invalidateQueries({ queryKey: accountKey(user.id, "day", input.date) }),
   });
 }
 
 export function useDeleteFoodLog() {
-  const queryClient = useQueryClient();
+  const { client, user } = useAccount();
+  const cache = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/food-logs/${id}`);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["day"] }),
+    mutationFn: async (id: string) => { await client.delete("/food-logs/" + encodeURIComponent(id)); },
+    onSuccess: () => cache.invalidateQueries({ queryKey: accountKey(user.id, "day") }),
+  });
+}
+
+export function useRestoreFoodLog() {
+  const { client, user } = useAccount();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => { await client.post("/food-logs/" + encodeURIComponent(id) + "/restore"); },
+    onSuccess: () => cache.invalidateQueries({ queryKey: accountKey(user.id, "day") }),
   });
 }
 
 export function useFoodSearch(query: string) {
-  const trimmed = query.trim();
-  return useQuery({
-    queryKey: ["food-search", trimmed],
-    enabled: trimmed.length >= 2,
-    queryFn: async () => {
-      const response = await api.get<ApiEnvelope<{ results: NormalizedFood[] }>>("/foods/search", {
-        params: { q: trimmed },
-      });
-      return unwrap(response.data).results;
-    },
-  });
+  const q = query.trim();
+  return useResource<{ results: NormalizedFood[] }>(["food-search", q], "/foods/search?q=" + encodeURIComponent(q), q.length >= 2);
 }
 
 export function useBarcodeLookup(barcode: string) {
-  const trimmed = barcode.trim();
-  return useQuery({
-    queryKey: ["barcode", trimmed],
-    enabled: trimmed.length >= 8,
-    retry: false,
-    queryFn: async () => {
-      const response = await api.get<ApiEnvelope<NormalizedFood>>(`/foods/barcode/${trimmed}`);
-      return unwrap(response.data);
-    },
-  });
-}
-
-export interface GoalsPayload {
-  bmr: number;
-  tdee: number;
-  targetCalories: number;
-  lowerBound: number;
-  upperBound: number;
-  proteinGrams: number;
-  carbsGrams: number;
-  fatGrams: number;
+  return useResource<NormalizedFood>(["barcode", barcode], "/foods/barcode/" + encodeURIComponent(barcode), !!barcode);
 }
 
 export function useGoals() {
-  return useQuery({
-    queryKey: ["goals"],
-    queryFn: async () => {
-      const response = await api.get<ApiEnvelope<{ targets: GoalsPayload | null }>>("/goals");
-      return unwrap(response.data).targets;
-    },
-  });
+  return useResource<{ targets: DaySummary["targets"] }>(["goals"], "/goals");
 }
 
-export interface ProfileInput {
-  sex: "MALE" | "FEMALE";
-  birthDate: string;
-  heightCm: number;
-  activityLevel: "SEDENTARY" | "LIGHT" | "MODERATE" | "VERY_ACTIVE" | "EXTRA";
-  goalType: "LOSE" | "MAINTAIN" | "GAIN";
-  goalRateKgPerWeek: number;
+export function useProfile() {
+  return useResource<ProfileInput | null>(["profile"], "/profile");
 }
 
 export function useSaveGoals() {
-  const queryClient = useQueryClient();
+  const { client, user } = useAccount();
+  const cache = useQueryClient();
   return useMutation({
-    mutationFn: async (input: ProfileInput) => {
-      const response = await api.put<ApiEnvelope<{ targets: GoalsPayload | null }>>("/goals", input);
-      return unwrap(response.data).targets;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["goals"] });
-      void queryClient.invalidateQueries({ queryKey: ["day"] });
+    mutationFn: async (input: ProfileInput) => unwrap((await client.put<ApiEnvelope<ProfileInput>>("/profile", input)).data),
+    onSuccess: async profile => {
+      cache.setQueryData(accountKey(user.id, "profile"), profile);
+      await Promise.all(["goals", "day"].map(k => cache.invalidateQueries({ queryKey: accountKey(user.id, k) })));
     },
   });
 }
 
 export function useWeightLog() {
-  return useQuery({
-    queryKey: ["weight-log"],
-    queryFn: async () => {
-      const response = await api.get<ApiEnvelope<Array<{ id: string; date: string; weightKg: number }>>>(
-        "/weight-log",
-      );
-      return unwrap(response.data);
-    },
-  });
+  return useResource<{ id: string; date: string; weightKg: number }[]>(["weight-log"], "/weight-log");
 }
 
 export function useAddWeight() {
-  const queryClient = useQueryClient();
+  const { client, user } = useAccount();
+  const cache = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { date: string; weightKg: number }) => {
-      const response = await api.post("/weight-log", input);
-      return unwrap(response.data);
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["weight-log"] });
-      void queryClient.invalidateQueries({ queryKey: ["goals"] });
-    },
+    mutationFn: async (input: { date: string; weightKg: number }) => unwrap((await client.post("/weight-log", input)).data),
+    onSuccess: () => Promise.all(["weight-log", "goals", "day"].map(k => cache.invalidateQueries({ queryKey: accountKey(user.id, k) }))),
   });
 }
 
+export type MediaFile = { uri: string; name: string; type: string; blob?: Blob };
 export function useAiEstimate() {
+  const { client, controller } = useAccount();
   return useMutation({
-    mutationFn: async (file: { uri: string; name: string; type: string }) => {
+    retry: false,
+    mutationFn: async (media: { kind: "image" | "frames"; files: MediaFile[] }) => {
       const form = new FormData();
-      // React Native's FormData accepts this file descriptor shape.
-      form.append("image", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-      const response = await api.post<ApiEnvelope<AiEstimate>>("/ai/estimate", form, {
-        headers: { "Content-Type": "multipart/form-data" },
-        timeout: 90_000,
-      });
-      return unwrap(response.data);
-    },
-  });
-}
-
-/** Video path: several extracted frames uploaded as repeated "frames" fields. */
-export function useAiEstimateFrames() {
-  return useMutation({
-    mutationFn: async (frames: Array<{ uri: string; name: string; type: string }>) => {
-      const form = new FormData();
-      for (const frame of frames) {
-        form.append("frames", { uri: frame.uri, name: frame.name, type: frame.type } as unknown as Blob);
+      for (const file of media.files) {
+        // Native FormData resolves this descriptor via the platform URI loader.
+        if (file.blob) form.append(media.kind, file.blob, file.name);
+        else form.append(media.kind, { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
       }
-      const response = await api.post<ApiEnvelope<AiEstimate>>("/ai/estimate", form, {
-        headers: { "Content-Type": "multipart/form-data" },
-        timeout: 120_000,
+      const response = await client.post<ApiEnvelope<AiEstimate>>("/ai/estimate", form, {
+        headers: { "Content-Type": "multipart/form-data" }, timeout: 60_000,
+        signal: controller.signal,
       });
       return unwrap(response.data);
     },
@@ -192,24 +121,11 @@ export function useAiEstimateFrames() {
 }
 
 export function useConfirmEstimate() {
-  const queryClient = useQueryClient();
+  const { user, client } = useAccount();
+  const cache = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      estimateId: string;
-      mealType: string;
-      items: Array<{
-        name: string;
-        grams: number;
-        calories?: number;
-        protein?: number;
-        carbs?: number;
-        fat?: number;
-        alcohol?: number;
-      }>;
-    }) => {
-      const response = await api.post<ApiEnvelope<{ created: number }>>("/ai/confirm", input);
-      return unwrap(response.data);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["day"] }),
+    mutationFn: async (input: { estimateId: string; date: string; mealType: Meal; items: ConfirmItem[] }) =>
+      unwrap((await client.post<ApiEnvelope<{ created: number }>>("/ai/confirm", input)).data),
+    onSuccess: (_data, input) => cache.invalidateQueries({ queryKey: accountKey(user.id, "day", input.date) }),
   });
 }

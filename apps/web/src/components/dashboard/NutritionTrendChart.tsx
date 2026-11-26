@@ -1,7 +1,7 @@
 "use client";
 
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
-import type { DailyMacroPoint } from "@fuel/shared";
+
 
 const dayFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
 
@@ -14,10 +14,12 @@ export function NutritionTrendChart({
   points,
   targetCalories,
 }: {
-  points: DailyMacroPoint[];
+  points: {dateLabel:string;calories:number|null}[];
   targetCalories: number | null;
 }) {
+  if (!points.some(p=>p.calories!==null)) return <p className="text-sm text-muted-foreground">За период нет дней с полностью указанной калорийностью.</p>;
   return (
+    <div><p className="mb-2 text-xs text-muted-foreground">Пропуски — дни без записей или с неизвестной калорийностью.</p>
     <ResponsiveContainer width="100%" height={200}>
       <AreaChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <defs>
@@ -59,14 +61,14 @@ export function NutritionTrendChart({
             label={{ value: "Цель", position: "insideTopRight", fontSize: 11, fill: "var(--color-chart-4)" }}
           />
         )}
-        <Area
-          type="monotone"
+        <Area isAnimationActive={false}
+          type="linear" connectNulls={false} dot={{r:3}}
           dataKey="calories"
           stroke="var(--color-chart-1)"
           strokeWidth={2}
           fill="url(#calorieFill)"
         />
       </AreaChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }

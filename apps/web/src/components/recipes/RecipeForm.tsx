@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,12 +23,13 @@ const MEAL_LABELS: Record<string, string> = {
 };
 
 interface IngredientRow {
+  key: number;
   food: NormalizedFood | null;
   name: string;
   grams: string;
 }
 
-const emptyRow = (): IngredientRow => ({ food: null, name: "", grams: "" });
+const emptyRow = (key: number): IngredientRow => ({ key, food: null, name: "", grams: "" });
 
 export interface RecipeFormInitial {
   id: string;
@@ -58,6 +59,7 @@ export function RecipeForm({
   onSaved: () => void;
   onCancel?: () => void;
 }) {
+  const nextKey = useRef(initialRecipe?.ingredients.length ?? 1);
   const isEdit = Boolean(initialRecipe);
 
   const [name, setName] = useState(initialRecipe?.name ?? "");
@@ -73,7 +75,8 @@ export function RecipeForm({
   const [instructions, setInstructions] = useState(initialRecipe?.instructions ?? "");
   const [rows, setRows] = useState<IngredientRow[]>(
     initialRecipe
-      ? initialRecipe.ingredients.map((i) => ({
+      ? initialRecipe.ingredients.map((i, key) => ({
+          key,
           food: {
             barcode: null,
             name: i.name,
@@ -85,7 +88,7 @@ export function RecipeForm({
           name: i.name,
           grams: String(i.grams),
         }))
-      : [emptyRow()],
+      : [emptyRow(0)],
   );
   const [isPending, startTransition] = useTransition();
 
@@ -153,7 +156,7 @@ export function RecipeForm({
           setPrepMinutes("");
           setCookMinutes("");
           setInstructions("");
-          setRows([emptyRow()]);
+          setRows([emptyRow(0)]);
         }
         onSaved();
       } catch (err) {
@@ -169,20 +172,20 @@ export function RecipeForm({
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label>Название</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Куриная грудка с рисом" />
+          <Label htmlFor="RecipeForm-name">Название</Label>
+          <Input id="RecipeForm-name" name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Куриная грудка с рисом" />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label>Описание</Label>
-          <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Label htmlFor="RecipeForm-description">Описание</Label>
+          <Input id="RecipeForm-description" name="description" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="flex flex-col gap-1.5">
-            <Label>Приём пищи</Label>
-            <Select value={mealType} onValueChange={setMealType}>
-              <SelectTrigger>
+            <Label htmlFor="RecipeForm-selection">Приём пищи</Label>
+            <Select name="selection" value={mealType} onValueChange={setMealType}>
+              <SelectTrigger id="RecipeForm-selection">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -195,36 +198,35 @@ export function RecipeForm({
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Порций</Label>
-            <Input type="number" value={servings} onChange={(e) => setServings(e.target.value)} />
+            <Label htmlFor="RecipeForm-servings">Порций</Label>
+            <Input id="RecipeForm-servings" name="servings" type="number" value={servings} onChange={(e) => setServings(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Подготовка, мин</Label>
-            <Input type="number" value={prepMinutes} onChange={(e) => setPrepMinutes(e.target.value)} />
+            <Label htmlFor="RecipeForm-prepMinutes">Подготовка, мин</Label>
+            <Input id="RecipeForm-prepMinutes" name="prepMinutes" type="number" value={prepMinutes} onChange={(e) => setPrepMinutes(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Готовка, мин</Label>
-            <Input type="number" value={cookMinutes} onChange={(e) => setCookMinutes(e.target.value)} />
+            <Label htmlFor="RecipeForm-cookMinutes">Готовка, мин</Label>
+            <Input id="RecipeForm-cookMinutes" name="cookMinutes" type="number" value={cookMinutes} onChange={(e) => setCookMinutes(e.target.value)} />
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label>Ингредиенты</Label>
+          <h3 className="font-medium">Ингредиенты</h3>
           {rows.map((row, index) => (
-            <div key={index} className="grid grid-cols-[1fr_1fr_5rem_auto] items-end gap-2">
+            <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 rounded-lg border p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem_auto] [&>div:first-child]:col-span-full lg:[&>div:first-child]:col-span-1 [&>div:nth-child(2)]:col-span-full lg:[&>div:nth-child(2)]:col-span-1">
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Поиск</Label>
-                <FoodSearchCombobox
+                <FoodSearchCombobox label={"Поиск ингредиента " + (index + 1)}
                   onSelect={(food) => updateRow(index, { food, name: food.name })}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Название в списке покупок</Label>
-                <Input value={row.name} onChange={(e) => updateRow(index, { name: e.target.value })} />
+                <Label htmlFor={"RecipeForm-name-" + index} className="text-xs">Название в списке покупок</Label>
+                <Input id={"RecipeForm-name-" + index} name="name" value={row.name} onChange={(e) => updateRow(index, { name: e.target.value })} />
               </div>
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Граммы</Label>
-                <Input
+                <Label htmlFor={"RecipeForm-grams-" + index} className="text-xs">Граммы</Label>
+                <Input id={"RecipeForm-grams-" + index} name="grams"
                   type="number"
                   value={row.grams}
                   onChange={(e) => updateRow(index, { grams: e.target.value })}
@@ -234,6 +236,7 @@ export function RecipeForm({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                aria-label={"Удалить ингредиент " + (index + 1)}
                 onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
                 disabled={rows.length === 1}
               >
@@ -246,7 +249,7 @@ export function RecipeForm({
             variant="outline"
             size="sm"
             className="self-start"
-            onClick={() => setRows((prev) => [...prev, emptyRow()])}
+            onClick={() => {const row=emptyRow(nextKey.current++);setRows(prev=>[...prev,row]);}}
           >
             <Plus className="h-3.5 w-3.5" /> Ингредиент
           </Button>
@@ -254,14 +257,14 @@ export function RecipeForm({
 
         {preview && (
           <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-            На порцию: {preview.calories ?? 0} ккал · Б {preview.protein ?? 0} · У {preview.carbs ?? 0} · Ж{" "}
-            {preview.fat ?? 0}
+            На порцию: {preview.calories ?? "—"} ккал · Б {preview.protein ?? "—"} · У {preview.carbs ?? "—"} · Ж{" "}
+            {preview.fat ?? "—"}
           </div>
         )}
 
         <div className="flex flex-col gap-1.5">
-          <Label>Шаги приготовления</Label>
-          <Textarea
+          <Label htmlFor="RecipeForm-instructions">Шаги приготовления</Label>
+          <Textarea id="RecipeForm-instructions" name="instructions"
             rows={6}
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
@@ -269,11 +272,11 @@ export function RecipeForm({
           />
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={isPending} onClick={onSubmit}>
             {isPending ? "Сохранение..." : isEdit ? "Сохранить изменения" : "Сохранить рецепт"}
           </Button>
-          {isEdit && onCancel && (
+          {onCancel && (
             <Button type="button" variant="outline" disabled={isPending} onClick={onCancel}>
               Отмена
             </Button>

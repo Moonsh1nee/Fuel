@@ -22,8 +22,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-full flex-1">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3">К содержанию</a>
       <Sidebar />
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-background/90 px-4 py-3 backdrop-blur sm:px-6">
           <span className="flex items-center gap-2 md:hidden">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-fuel text-sm font-bold text-fuel-foreground">
@@ -36,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <UserMenu name={user?.name ?? null} email={user?.email ?? session.user.email ?? ""} />
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-6">
+        <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-6">
           {children}
         </main>
       </div>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { getMonthGridDays } from "@fuel/shared";
+import { getMonthGridDays, localCalendarDay } from "@fuel/shared";
 import { DayCell } from "@/components/menu/DayCell";
 
 export interface MenuEntryItem {
   id: string;
   date: Date;
+  dayKey?: string | null;
   mealType: string;
   servings: number;
   recipe: {
@@ -21,10 +22,6 @@ export interface MenuEntryItem {
 }
 
 const WEEKDAY_LABELS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-
-function dateKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
 
 export function MonthGrid({
   year,
@@ -42,7 +39,7 @@ export function MonthGrid({
   const entriesByDay = useMemo(() => {
     const map = new Map<string, MenuEntryItem[]>();
     for (const entry of entries) {
-      const key = dateKey(new Date(entry.date));
+      const key = entry.dayKey ?? new Date(entry.date).toISOString().slice(0,10);
       const list = map.get(key) ?? [];
       list.push(entry);
       map.set(key, list);
@@ -50,17 +47,17 @@ export function MonthGrid({
     return map;
   }, [entries]);
 
-  const todayKey = dateKey(new Date());
+  const todayKey = localCalendarDay(new Date());
 
   return (
-    <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+    <div className="grid grid-cols-7 gap-0.5 sm:gap-2">
       {WEEKDAY_LABELS.map((label) => (
         <div key={label} className="text-center text-xs font-medium text-muted-foreground">
           {label}
         </div>
       ))}
       {days.map(({ date, isCurrentMonth }) => {
-        const key = dateKey(date);
+        const key = localCalendarDay(date);
         return (
           <DayCell
             key={key}

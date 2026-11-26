@@ -5,17 +5,40 @@
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
-    "db:up": "docker compose up -d postgres redis",
+    "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
-    "db:reset": "docker compose down -v && node scripts/bootstrap.mjs",
+    "db:reset": "node scripts/bootstrap.mjs --reset-demo",
     "db:push": "pnpm --filter @fuel/web exec prisma migrate deploy && pnpm --filter @fuel/web exec prisma generate",
     "db:seed": "pnpm --filter @fuel/web run db:seed",
     "dev:web": "pnpm --filter @fuel/web dev",
     "dev:mobile": "pnpm --filter @fuel/mobile start",
     "build": "pnpm --filter @fuel/web build",
     "test": "pnpm -r test",
-    "lint": "pnpm --filter @fuel/web lint",
+    "lint": "pnpm --filter @fuel/web lint && pnpm --filter @fuel/mobile lint",
     "typecheck": "pnpm -r typecheck",
-    "smoke": "py -3 scripts/smoke-api.py"
+    "smoke": "node scripts/smoke-api.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "test:integration": "node scripts/run-integration.mjs",
+    "test:e2e": "playwright test",
+    "start": "node scripts/start-production.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss@<8.5.33": "8.5.33",
+      "sharp@<0.35.5": "0.35.5",
+      "effect@>=3.0.0 <3.22.5": "3.22.5",
+      "minimatch@>=7.0.0 <11.0.1": "11.0.9"
+    },
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "prisma",
+      "argon2",
+      "sharp",
+      "esbuild",
+      "unrs-resolver"
+    ]
   }
 }

@@ -13,6 +13,7 @@ export default async function SettingsPage() {
 
   return (
     <>
+      <h1 className="page-title">Настройки</h1>
       <ProfileForm name={user?.name ?? null} />
       <PasswordForm />
     </>

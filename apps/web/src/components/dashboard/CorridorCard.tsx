@@ -1,129 +1,38 @@
-import { computeDailyProgress, type DailyTargets, type MacroEntry } from "@fuel/shared";
+import type { DailyTargets, MacroEntry } from "@fuel/shared";
 import { Card, CardContent } from "@/components/ui/card";
+import { metric } from "@/components/nutrition/diary-view";
 
-interface CorridorCardProps {
-  entries: MacroEntry[];
-  targets: DailyTargets | null;
-  dateLabel: string;
-}
-
-interface DayTotals {
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  alcohol: number;
-}
-
-/**
- * The dashboard's answer to "how am I doing today": consumed calories against
- * the safe corridor, with the corridor drawn as a band on the bar so being
- * under, inside or over is readable at a glance.
- */
-export function CorridorCard({ entries, targets, dateLabel }: CorridorCardProps) {
-  const totals = entries.reduce<DayTotals>(
-    (acc, entry) => ({
-      calories: acc.calories + (entry.calories ?? 0),
-      protein: acc.protein + (entry.protein ?? 0),
-      carbs: acc.carbs + (entry.carbs ?? 0),
-      fat: acc.fat + (entry.fat ?? 0),
-      alcohol: acc.alcohol + (entry.alcohol ?? 0),
-    }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0, alcohol: 0 },
-  );
-
-  if (!targets) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col gap-2 py-6">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted-foreground">Сегодня, {dateLabel}</span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-semibold tabular-nums">{Math.round(totals.calories)}</span>
-            <span className="text-sm text-muted-foreground">ккал</span>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Заполни профиль и вес на вкладке «Цели» — появится дневной коридор.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const progress = computeDailyProgress(entries, targets);
-  // Scale the bar a little past the upper edge so going over stays visible.
-  const scaleMax = Math.max(targets.upperBound * 1.15, progress.consumedCalories * 1.05, 1);
-  const pct = (value: number) => `${Math.min(100, Math.max(0, (value / scaleMax) * 100))}%`;
-
-  const status = progress.withinBounds
-    ? { label: "В коридоре", tone: "text-emerald-600 dark:text-emerald-400" }
-    : progress.consumedCalories > targets.upperBound
-      ? { label: `Выше на ${Math.round(progress.overUpper)} ккал`, tone: "text-amber-600 dark:text-amber-400" }
-      : { label: `Ниже на ${Math.round(targets.lowerBound - progress.consumedCalories)} ккал`, tone: "text-muted-foreground" };
-
-  return (
-    <Card>
-      <CardContent className="flex flex-col gap-4 py-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-sm text-muted-foreground">Сегодня, {dateLabel}</span>
-          <span className={`text-sm font-medium ${status.tone}`}>{status.label}</span>
-        </div>
-
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-4xl font-semibold leading-none tabular-nums">
-            {Math.round(totals.calories)}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            из {targets.targetCalories} ккал · коридор {targets.lowerBound}–{targets.upperBound}
-          </span>
-        </div>
-
-        <div
-          className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted"
-          role="img"
-          aria-label={`Съедено ${Math.round(totals.calories)} ккал из коридора ${targets.lowerBound}–${targets.upperBound}`}
-        >
-          {/* corridor band */}
-          <div
-            className="absolute inset-y-0 bg-emerald-500/20"
-            style={{ left: pct(targets.lowerBound), width: pct(targets.upperBound - targets.lowerBound) }}
-          />
-          {/* consumed */}
-          <div
-            className={`absolute inset-y-0 left-0 rounded-full ${
-              progress.withinBounds
-                ? "bg-emerald-500"
-                : progress.consumedCalories > targets.upperBound
-                  ? "bg-amber-500"
-                  : "bg-foreground/70"
-            }`}
-            style={{ width: pct(totals.calories) }}
-          />
-        </div>
-
-        <div className="grid grid-cols-3 gap-3 text-sm">
-          <MacroLine label="Белки" value={totals.protein} target={targets.proteinGrams} />
-          <MacroLine label="Жиры" value={totals.fat} target={targets.fatGrams} />
-          <MacroLine label="Углеводы" value={totals.carbs} target={targets.carbsGrams} />
-        </div>
-
-        {totals.alcohol > 0 && (
-          <p className="text-xs text-muted-foreground">Алкоголь: {totals.alcohol.toFixed(1)} г</p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function MacroLine({ label, value, target }: { label: string; value: number; target: number }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="tabular-nums">
-        <span className="font-medium">{Math.round(value)}</span>
-        <span className="text-muted-foreground"> / {target} г</span>
-      </span>
-    </div>
-  );
+export function CorridorCard({entries, targets, dateLabel}: {entries: MacroEntry[]; targets:DailyTargets|null; dateLabel:string}) {
+  const calories = metric(entries.map(entry => entry.calories));
+  const energy = calories.value === null ? null : Math.round(calories.value);
+  const macros = [
+    ["Белки", "protein", targets?.proteinGrams], ["Жиры", "fat", targets?.fatGrams],
+    ["Углеводы", "carbs", targets?.carbsGrams], ["Алкоголь", "alcohol", null],
+  ] as const;
+  const corridor = targets && calories.complete && energy !== null
+    ? energy < targets.lowerBound ? "Ниже коридора на " + (targets.lowerBound-energy) + " ккал"
+      : energy > targets.upperBound ? "Выше коридора на " + (energy-targets.upperBound) + " ккал" : "В коридоре"
+    : null;
+  const scale = Math.max((targets?.upperBound ?? 1) * 1.12, (energy ?? 0) * 1.05, 1);
+  const pct = (n:number) => (100*n/scale) + "%";
+  return <Card><CardContent className="space-y-4 py-2">
+    <h2 className="text-sm font-medium text-muted-foreground">{dateLabel}</h2>
+    {!entries.length ? <p className="text-2xl font-semibold">Пока нет записей</p> :
+      <div className="flex flex-wrap items-baseline gap-x-2"><strong className="text-4xl font-semibold">{energy ?? "—"}</strong>
+        <span className="text-muted-foreground">{calories.complete ? "ккал" : energy === null ? "калорийность неизвестна" : "ккал по заполненным записям"}</span></div>}
+    {targets ? <div className="space-y-2">
+      <p className="text-sm">Дневной коридор <strong>{targets.lowerBound}–{targets.upperBound} ккал</strong></p>
+      {corridor && energy !== null && <><div aria-hidden="true" className="relative h-2 overflow-hidden rounded-full bg-muted">
+        <div className="absolute inset-y-0 bg-corridor-soft" style={{left:pct(targets.lowerBound),width:pct(targets.upperBound-targets.lowerBound)}} />
+        <div className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{width:pct(energy)}} />
+      </div><p className="text-sm text-muted-foreground">{corridor}</p></>}
+    </div> : <p className="text-sm text-muted-foreground">Для расчёта коридора нужен профиль и запись веса на эту дату или раньше.</p>}
+    {!!entries.length && <div className="grid grid-cols-2 gap-3 border-t pt-3 sm:grid-cols-4">{macros.map(([label,key,target]) => {
+      const total = metric(entries.map(entry=>entry[key]));
+      return <div key={key}><div className="text-xs text-muted-foreground">{label}</div>
+        <p className="font-medium">{total.value === null ? "—" : Number(total.value.toFixed(1))}{total.value !== null && !total.complete && "⁺"}{target != null && <span className="text-muted-foreground"> / {target}</span>} г</p></div>;
+    })}</div>}
+    {entries.length > 0 && macros.some(([,key])=>!metric(entries.map(e=>e[key])).complete) &&
+      <p className="text-xs text-muted-foreground">Прочерк означает, что данных нет. Знаком ⁺ отмечена сумма по заполненным записям.</p>}
+  </CardContent></Card>;
 }

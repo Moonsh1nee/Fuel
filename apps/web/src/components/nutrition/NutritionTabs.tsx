@@ -2,7 +2,7 @@
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { FoodLogSection } from "@/components/nutrition/FoodLogSection";
-import { AiPhotoCard } from "@/components/nutrition/AiPhotoCard";
+
 import { GoalsSection } from "@/components/nutrition/GoalsSection";
 import { CustomFoodsSection } from "@/components/nutrition/CustomFoodsSection";
 import { NutritionPlansSection } from "@/components/nutrition/NutritionPlansSection";
@@ -16,30 +16,27 @@ export type GoalsData = Awaited<
  * rendered from a Server Component, Base UI's tabs received their children as
  * already-created elements and clicks/keyboard never changed the active panel.
  */
-export function NutritionTabs({ goalsData }: { goalsData: GoalsData }) {
+export function NutritionTabs({ goalsData, userId, addInitially }: { goalsData: GoalsData; userId:string; addInitially:boolean }) {
   return (
     <Tabs defaultValue="log">
-      <TabsList>
-        <TabsTrigger value="log">Лог</TabsTrigger>
-        <TabsTrigger value="ai">AI-фото</TabsTrigger>
-        <TabsTrigger value="goals">Цели</TabsTrigger>
+      <TabsList aria-label="Разделы питания">
+        <TabsTrigger value="log">Дневник</TabsTrigger>
         <TabsTrigger value="custom">Мои продукты</TabsTrigger>
-        <TabsTrigger value="plans">Планы</TabsTrigger>
+        <TabsTrigger value="goals">Цели и планы</TabsTrigger>
       </TabsList>
       <TabsContent value="log">
-        <FoodLogSection targets={goalsData.targets} />
-      </TabsContent>
-      <TabsContent value="ai">
-        <AiPhotoCard />
+        <FoodLogSection userId={userId} addInitially={addInitially} />
       </TabsContent>
       <TabsContent value="goals">
         <GoalsSection initialData={goalsData} />
+        <details className="mt-4 rounded-lg border p-4">
+          <summary className="cursor-pointer font-medium">Планы питания</summary>
+          <p className="my-3 text-sm text-muted-foreground">Собственные цели по калориям и БЖУ для меню. Активный план отображается в сводке дня.</p>
+          <NutritionPlansSection />
+        </details>
       </TabsContent>
       <TabsContent value="custom">
         <CustomFoodsSection />
-      </TabsContent>
-      <TabsContent value="plans">
-        <NutritionPlansSection />
       </TabsContent>
     </Tabs>
   );

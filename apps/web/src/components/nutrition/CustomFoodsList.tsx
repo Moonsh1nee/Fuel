@@ -53,25 +53,25 @@ export function CustomFoodsList({
     <div className="flex flex-col gap-2">
       {foods.map((food) => (
         <Card key={food.id}>
-          <CardContent className="flex items-center justify-between gap-3 py-3">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex flex-col gap-0.5">
               <span className="font-medium">{food.name}</span>
               <span className="text-xs text-muted-foreground">
                 {food.components.map((c) => `${c.name} (${c.grams} г)`).join(" + ")}
               </span>
               <span className="text-xs text-muted-foreground">
-                на 100г: {food.caloriesPer100g ?? 0} ккал · Б {food.proteinPer100g ?? 0} · У{" "}
-                {food.carbsPer100g ?? 0} · Ж {food.fatPer100g ?? 0}
+                на 100г: {food.caloriesPer100g ?? "—"} ккал · Б {food.proteinPer100g ?? "—"} · У{" "}
+                {food.carbsPer100g ?? "—"} · Ж {food.fatPer100g ?? "—"}
                 {food.alcoholPer100g ? ` · Алк ${food.alcoholPer100g}` : ""}
               </span>
             </div>
-            <ShareQrButton foodId={food.id} />
+            <ShareQrButton id={food.id} kind="foods" label={food.name}/>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               disabled={isPending}
-              onClick={() => onDelete(food.id)}
+              aria-label={"Удалить "+food.name} onClick={() => onDelete(food.id)}
             >
               <Trash2 className="h-4 w-4" />
             </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,17 +11,19 @@ import { ExercisePicker } from "@/components/workouts/ExercisePicker";
 import { createWorkoutLog } from "@/lib/actions/workouts";
 
 interface ExerciseSetRow {
+  key: number;
   name: string;
   sets: string;
   repsPerSet: string;
   weightKg: string;
 }
 
-const emptyRow = (): ExerciseSetRow => ({ name: "", sets: "", repsPerSet: "", weightKg: "" });
+const emptyRow = (key: number): ExerciseSetRow => ({ key, name: "", sets: "", repsPerSet: "", weightKg: "" });
 
-export function WorkoutLogForm({ date, onAdded }: { date: Date; onAdded: () => void }) {
+export function WorkoutLogForm({ date, onAdded }: { date: string; onAdded: () => void }) {
+  const nextKey = useRef(1);
   const [durationMinutes, setDurationMinutes] = useState("");
-  const [rows, setRows] = useState<ExerciseSetRow[]>([emptyRow()]);
+  const [rows, setRows] = useState<ExerciseSetRow[]>([emptyRow(0)]);
   const [isPending, startTransition] = useTransition();
 
   const updateRow = (index: number, patch: Partial<ExerciseSetRow>) => {
@@ -48,7 +50,7 @@ export function WorkoutLogForm({ date, onAdded }: { date: Date; onAdded: () => v
         });
         toast.success("Тренировка добавлена");
         setDurationMinutes("");
-        setRows([emptyRow()]);
+        setRows([emptyRow(0)]);
         onAdded();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось добавить тренировку");
@@ -63,8 +65,8 @@ export function WorkoutLogForm({ date, onAdded }: { date: Date; onAdded: () => v
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5 sm:max-w-xs">
-          <Label>Длительность, мин</Label>
-          <Input
+          <Label htmlFor="WorkoutLogForm-durationMinutes">Длительность, мин</Label>
+          <Input id="WorkoutLogForm-durationMinutes" name="durationMinutes"
             type="number"
             value={durationMinutes}
             onChange={(e) => setDurationMinutes(e.target.value)}
@@ -73,27 +75,27 @@ export function WorkoutLogForm({ date, onAdded }: { date: Date; onAdded: () => v
 
         <div className="flex flex-col gap-2">
           {rows.map((row, index) => (
-            <div key={index} className="grid grid-cols-[1fr_repeat(3,4.5rem)_auto] items-end gap-2">
+            <div key={row.key} className="grid grid-cols-2 items-end gap-3 rounded-lg border p-3 lg:grid-cols-[minmax(0,1fr)_repeat(3,5rem)_auto] [&>div:first-child]:col-span-full lg:[&>div:first-child]:col-span-1">
               <ExercisePicker value={row.name} onChange={(name) => updateRow(index, { name })} />
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Сеты</Label>
-                <Input
+                <Label htmlFor={"WorkoutLogForm-sets-" + index} className="text-xs">Сеты</Label>
+                <Input id={"WorkoutLogForm-sets-" + index} name="sets"
                   type="number"
                   value={row.sets}
                   onChange={(e) => updateRow(index, { sets: e.target.value })}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Повт.</Label>
-                <Input
+                <Label htmlFor={"WorkoutLogForm-repsPerSet-" + index} className="text-xs">Повт.</Label>
+                <Input id={"WorkoutLogForm-repsPerSet-" + index} name="repsPerSet"
                   type="number"
                   value={row.repsPerSet}
                   onChange={(e) => updateRow(index, { repsPerSet: e.target.value })}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Вес, кг</Label>
-                <Input
+                <Label htmlFor={"WorkoutLogForm-weightKg-" + index} className="text-xs">Вес, кг</Label>
+                <Input id={"WorkoutLogForm-weightKg-" + index} name="weightKg"
                   type="number"
                   value={row.weightKg}
                   onChange={(e) => updateRow(index, { weightKg: e.target.value })}
@@ -103,6 +105,7 @@ export function WorkoutLogForm({ date, onAdded }: { date: Date; onAdded: () => v
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                aria-label={"Удалить упражнение " + (index + 1)}
                 onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
                 disabled={rows.length === 1}
               >
@@ -115,7 +118,7 @@ export function WorkoutLogForm({ date, onAdded }: { date: Date; onAdded: () => v
             variant="outline"
             size="sm"
             className="self-start"
-            onClick={() => setRows((prev) => [...prev, emptyRow()])}
+            onClick={() => {const row=emptyRow(nextKey.current++);setRows(prev=>[...prev,row]);}}
           >
             <Plus className="h-3.5 w-3.5" /> Упражнение
           </Button>

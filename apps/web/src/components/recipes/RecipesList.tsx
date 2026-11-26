@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ShareQrButton } from "@/components/nutrition/ShareQrButton";
 import { deleteRecipe } from "@/lib/actions/recipes";
 import { getActionErrorMessage } from "@/lib/action-error";
 import type { RecipeFormInitial } from "@/components/recipes/RecipeForm";
@@ -73,9 +74,9 @@ export function RecipesList({
     <div className="flex flex-col gap-2">
       {recipes.map((recipe) => (
         <Card key={recipe.id}>
-          <CardContent className="flex items-center justify-between gap-3 py-3">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{recipe.name}</span>
                 <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                   {MEAL_LABELS[recipe.mealType] ?? recipe.mealType}
@@ -85,13 +86,14 @@ export function RecipesList({
                 <span className="text-xs text-muted-foreground">{recipe.description}</span>
               )}
               <span className="text-xs text-muted-foreground">
-                {recipe.servings} порц. · на порцию: {recipe.caloriesPerServing ?? 0} ккал · Б{" "}
-                {recipe.proteinPerServing ?? 0} · У {recipe.carbsPerServing ?? 0} · Ж{" "}
-                {recipe.fatPerServing ?? 0}
+                {recipe.servings} порц. · на порцию: {recipe.caloriesPerServing ?? "—"} ккал · Б{" "}
+                {recipe.proteinPerServing ?? "—"} · У {recipe.carbsPerServing ?? "—"} · Ж{" "}
+                {recipe.fatPerServing ?? "—"}
               </span>
             </div>
-            <div className="flex items-center gap-1">
-              <Button type="button" variant="ghost" size="icon-sm" onClick={() => onEdit(recipe)}>
+            <div className="flex flex-wrap items-start gap-1">
+              <ShareQrButton id={recipe.id} kind="recipes" label={recipe.name}/>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={"Изменить "+recipe.name} onClick={() => onEdit(recipe)}>
                 <Pencil className="h-4 w-4" />
               </Button>
               <Button
@@ -99,7 +101,7 @@ export function RecipesList({
                 variant="ghost"
                 size="icon-sm"
                 disabled={isPending}
-                onClick={() => onDelete(recipe.id, recipe.name)}
+                aria-label={"Удалить "+recipe.name} onClick={() => onDelete(recipe.id, recipe.name)}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

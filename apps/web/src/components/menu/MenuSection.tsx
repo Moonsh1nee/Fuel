@@ -1,123 +1,80 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Sparkles, ShoppingCart } from "lucide-react";
+import { useBrowserDay } from "@/components/nutrition/use-browser-day";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, ShoppingCart } from "lucide-react";
+import { localCalendarDay, isCalendarDay } from "@fuel/shared";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { MonthGrid, type MenuEntryItem } from "@/components/menu/MonthGrid";
-import { DayDetailDialog } from "@/components/menu/DayDetailDialog";
-import { GenerateMonthDialog } from "@/components/menu/GenerateMonthDialog";
-import { ShoppingListDialog } from "@/components/menu/ShoppingListDialog";
+import { Input } from "@/components/ui/input";
+import { MonthGrid, type MenuEntryItem } from "./MonthGrid";
+import { DayDetailDialog } from "./DayDetailDialog";
+import { GenerateMonthDialog } from "./GenerateMonthDialog";
+import { ShoppingListDialog } from "./ShoppingListDialog";
 import { listMenuEntries } from "@/lib/actions/menu";
+import { dayCaption, meals, moveDay, type Meal } from "@/components/nutrition/diary-view";
 
-const MONTH_LABELS = [
-  "Январь",
-  "Февраль",
-  "Март",
-  "Апрель",
-  "Май",
-  "Июнь",
-  "Июль",
-  "Август",
-  "Сентябрь",
-  "Октябрь",
-  "Ноябрь",
-  "Декабрь",
-];
+const modes = {day:"День",week:"Неделя",month:"Месяц"};
+type Mode = keyof typeof modes;
+const monthFormat = new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric"});
+function localNoon(key:string) { return new Date(key+"T12:00:00"); }
+function entryDay(entry:MenuEntryItem){return entry.dayKey ?? new Date(entry.date).toISOString().slice(0,10);}
 
-function dateKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
+export function MenuSection({userId}:{userId:string}) {
+  const today=useBrowserDay();
+  const [chosenDay,setAnchor]=useState("");
+  const anchor=chosenDay || today;
+  const [mode,setMode]=useState<Mode>("week");
+  const [selectedDay,setSelectedDay]=useState<Date|null>(null);
+  const [generateOpen,setGenerateOpen]=useState(false);
+  const [shoppingOpen,setShoppingOpen]=useState(false);
 
-export function MenuSection() {
-  const today = useMemo(() => new Date(), []);
-  const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth() + 1);
-  const [entries, setEntries] = useState<MenuEntryItem[]>([]);
-  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [generateOpen, setGenerateOpen] = useState(false);
-  const [shoppingListOpen, setShoppingListOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-
-  const reload = useCallback(() => {
-    startTransition(async () => {
-      const fetched = await listMenuEntries(year, month);
-      setEntries(fetched);
-    });
-  }, [year, month]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  function prevMonth() {
-    if (month === 1) {
-      setYear((y) => y - 1);
-      setMonth(12);
-    } else {
-      setMonth((m) => m - 1);
-    }
+  const date=anchor ? localNoon(anchor) : null;
+  const year=date?.getFullYear()??0,month=(date?.getMonth()??0)+1;
+  const weekStart=anchor && moveDay(anchor,-(((date?.getDay()??0)+6)%7));
+  const days=mode==="week" && weekStart ? Array.from({length:7},(_,i)=>moveDay(weekStart,i)) : anchor ? [anchor]:[];
+  const months=Array.from(new Set(days.map(day=>day.slice(0,7))));
+  const query=useQuery({queryKey:["menu",userId,...months],enabled:!!anchor,queryFn:async()=>{
+    const groups=await Promise.all(months.map(key=>{const [y,m]=key.split("-").map(Number);return listMenuEntries(y,m);}));
+    return groups.flat();
+  }});
+  const entries=query.data??[];
+  const reload=()=>{void query.refetch();};
+  function shift(direction:number) {
+    if(mode==="month") setAnchor(localCalendarDay(new Date(year,month-1+direction,1)));
+    else setAnchor(moveDay(anchor,direction*(mode==="week"?7:1)));
   }
-
-  function nextMonth() {
-    if (month === 12) {
-      setYear((y) => y + 1);
-      setMonth(1);
-    } else {
-      setMonth((m) => m + 1);
-    }
-  }
-
-  const selectedDayEntries = selectedDay
-    ? entries.filter((e) => dateKey(new Date(e.date)) === dateKey(selectedDay))
-    : [];
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="outline" size="icon-sm" onClick={prevMonth}>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="min-w-40 text-center text-sm font-medium">
-            {MONTH_LABELS[month - 1]} {year}
-          </span>
-          <Button type="button" variant="outline" size="icon-sm" onClick={nextMonth}>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => setShoppingListOpen(true)}>
-            <ShoppingCart className="h-4 w-4" /> Список покупок
-          </Button>
-          <Button type="button" onClick={() => setGenerateOpen(true)}>
-            <Sparkles className="h-4 w-4" /> Сгенерировать месяц
-          </Button>
-        </div>
+  const openDay=(value:Date)=>{setSelectedDay(value);};
+  if(!anchor || !date)return <p role="status">Загружаем меню…</p>;
+  return <section className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div role="group" aria-label="Вид меню" className="flex flex-wrap gap-1">
+        {Object.entries(modes).map(([key,label])=><Button key={key} variant={mode===key?"default":"outline"} aria-pressed={mode===key} onClick={()=>setMode(key as Mode)}>{label}</Button>)}
       </div>
-
-      {isPending && entries.length === 0 ? (
-        <Skeleton className="h-96 w-full" />
-      ) : (
-        <MonthGrid year={year} month={month} entries={entries} onDayClick={setSelectedDay} />
-      )}
-
-      <DayDetailDialog
-        date={selectedDay}
-        entries={selectedDayEntries}
-        onOpenChange={(open) => !open && setSelectedDay(null)}
-        onChanged={reload}
-      />
-
-      <GenerateMonthDialog
-        open={generateOpen}
-        onOpenChange={setGenerateOpen}
-        year={year}
-        month={month}
-        onGenerated={reload}
-      />
-
-      <ShoppingListDialog open={shoppingListOpen} onOpenChange={setShoppingListOpen} year={year} month={month} />
+      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>setShoppingOpen(true)}><ShoppingCart/>Список покупок</Button>
+        <Button variant="outline" onClick={()=>setGenerateOpen(true)}>Сгенерировать месяц</Button></div>
     </div>
-  );
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="outline" size="icon" aria-label="Предыдущий период" onClick={()=>shift(-1)}><ChevronLeft/></Button>
+      <Input className="w-auto" aria-label="Дата меню" name="menu-date" id="menu-date" type="date" value={anchor} onChange={e=>{if(isCalendarDay(e.target.value))setAnchor(e.target.value);}}/>
+      <Button variant="outline" size="icon" aria-label="Следующий период" onClick={()=>shift(1)}><ChevronRight/></Button>
+      <Button variant="ghost" onClick={()=>setAnchor("")}>К сегодня</Button>
+    </div>
+    {query.isError ? <p role="alert">Не удалось загрузить меню. <Button variant="link" onClick={reload}>Повторить</Button></p> :
+      query.isPending ? <p role="status">Загружаем меню…</p> :
+      mode==="month" ? <section><h2 className="mb-3 text-xl font-semibold capitalize">{monthFormat.format(date)}</h2>
+        <MonthGrid year={year} month={month} entries={entries} onDayClick={d=>{if(d.getMonth()===date.getMonth())openDay(d);else{setAnchor(localCalendarDay(d));setMode("day");}}}/></section> :
+      <div className="divide-y rounded-lg border bg-card px-4">{days.map(day=>{
+        const list=entries.filter(row=>entryDay(row)===day);
+        return <section key={day} className="py-3">
+          <h2><button className="text-left font-semibold hover:underline" onClick={()=>openDay(localNoon(day))}>{dayCaption(day,today)}</button></h2>
+          {list.length ? <ul className="space-y-2">{list.map(row=><li key={row.id} className="grid gap-x-3 text-sm sm:grid-cols-[6rem_1fr]">
+            <span className="text-muted-foreground">{meals[row.mealType as Meal]}</span><span>{row.recipe.name} · {row.servings} порц.</span></li>)}</ul> :
+            <p className="text-sm text-muted-foreground">Ничего не запланировано</p>}
+        </section>;
+      })}</div>}
+    <DayDetailDialog date={selectedDay} entries={selectedDay ? entries.filter(e=>entryDay(e)===localCalendarDay(selectedDay)) : []} onOpenChange={open=>{if(!open)setSelectedDay(null);}} onChanged={reload}/>
+    <GenerateMonthDialog open={generateOpen} onOpenChange={setGenerateOpen} year={year} month={month} onGenerated={reload}/>
+    <ShoppingListDialog open={shoppingOpen} onOpenChange={setShoppingOpen} year={year} month={month}/>
+  </section>;
 }

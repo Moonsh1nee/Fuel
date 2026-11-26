@@ -76,10 +76,10 @@ export function BarcodeScannerDialog({
         // Clears any error left over from a previous attempt in this same
         // open dialog (e.g. permission denied, retried, now granted).
         setCameraError(null);
-      } catch (err) {
+      } catch {
         if (!cancelled) {
           setCameraError(
-            err instanceof Error ? err.message : "Камера недоступна — введите штрихкод вручную",
+            "Камера недоступна. Проверь разрешение браузера или введи штрихкод вручную.",
           );
         }
       }
@@ -110,7 +110,7 @@ export function BarcodeScannerDialog({
         <div className="flex flex-col gap-3">
           {cameraError ? (
             <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-              {cameraError}
+              <span role="status">{cameraError}</span>
             </div>
           ) : (
             <div className="relative h-48 overflow-hidden rounded-lg bg-black">
@@ -120,10 +120,10 @@ export function BarcodeScannerDialog({
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">Или введите штрихкод вручную</label>
+            <label htmlFor="barcode-manual" className="text-sm font-medium">Или введите штрихкод вручную</label>
             <div className="flex gap-2">
               <Input
-                inputMode="numeric"
+                id="barcode-manual" name="barcode" inputMode="numeric"
                 placeholder="4600000000000"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
@@ -138,6 +138,7 @@ export function BarcodeScannerDialog({
                 type="button"
                 variant="outline"
                 disabled={isResolving || !manualCode.trim()}
+                aria-label="Найти продукт по штрихкоду"
                 onClick={() => void resolveBarcode(manualCode)}
               >
                 <ScanLine className="h-4 w-4" />

@@ -96,12 +96,12 @@ function NewPlanDialog({ onCreated }: { onCreated: () => void }) {
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Название</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="NutritionPlanManager-name">Название</Label>
+            <Input id="NutritionPlanManager-name" name="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Целевые калории</Label>
-            <Input
+            <Label htmlFor="NutritionPlanManager-targetCalories">Целевые калории</Label>
+            <Input id="NutritionPlanManager-targetCalories" name="targetCalories"
               type="number"
               value={targetCalories}
               onChange={(e) => setTargetCalories(e.target.value)}
@@ -109,24 +109,24 @@ function NewPlanDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label>Белки, г</Label>
-              <Input
+              <Label htmlFor="NutritionPlanManager-targetProtein">Белки, г</Label>
+              <Input id="NutritionPlanManager-targetProtein" name="targetProtein"
                 type="number"
                 value={targetProtein}
                 onChange={(e) => setTargetProtein(e.target.value)}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Углеводы, г</Label>
-              <Input
+              <Label htmlFor="NutritionPlanManager-targetCarbs">Углеводы, г</Label>
+              <Input id="NutritionPlanManager-targetCarbs" name="targetCarbs"
                 type="number"
                 value={targetCarbs}
                 onChange={(e) => setTargetCarbs(e.target.value)}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Жиры, г</Label>
-              <Input type="number" value={targetFat} onChange={(e) => setTargetFat(e.target.value)} />
+              <Label htmlFor="NutritionPlanManager-targetFat">Жиры, г</Label>
+              <Input id="NutritionPlanManager-targetFat" name="targetFat" type="number" value={targetFat} onChange={(e) => setTargetFat(e.target.value)} />
             </div>
           </div>
           <Button type="button" disabled={isPending || !name.trim()} onClick={onSubmit}>
@@ -177,9 +177,9 @@ function AddMealDialog({ planId, onAdded }: { planId: string; onAdded: () => voi
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Тип</Label>
-            <Select value={mealType} onValueChange={setMealType}>
-              <SelectTrigger>
+            <Label htmlFor="NutritionPlanManager-selection">Тип</Label>
+            <Select name="selection" value={mealType} onValueChange={setMealType}>
+              <SelectTrigger id="NutritionPlanManager-selection">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -192,12 +192,12 @@ function AddMealDialog({ planId, onAdded }: { planId: string; onAdded: () => voi
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Название</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="NutritionPlanManager-name-meal">Название</Label>
+            <Input id="NutritionPlanManager-name-meal" name="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Калории</Label>
-            <Input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} />
+            <Label htmlFor="NutritionPlanManager-calories-meal">Калории</Label>
+            <Input id="NutritionPlanManager-calories-meal" name="calories" type="number" value={calories} onChange={(e) => setCalories(e.target.value)} />
           </div>
           <Button type="button" disabled={isPending || !name.trim()} onClick={onSubmit}>
             {isPending ? "Добавление..." : "Добавить"}
@@ -254,7 +254,7 @@ export function NutritionPlanManager({
 
       {plans.map((plan) => (
         <Card key={plan.id}>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-wrap items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
                 <CardTitle>{plan.name}</CardTitle>
@@ -273,7 +273,7 @@ export function NutritionPlanManager({
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {!plan.isActive && (
                 <Button
                   type="button"
@@ -291,7 +291,7 @@ export function NutritionPlanManager({
                 variant="ghost"
                 size="icon-sm"
                 disabled={isPending}
-                onClick={() => onDeletePlan(plan.id)}
+                aria-label={"Удалить план "+plan.name} onClick={() => onDeletePlan(plan.id)}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -323,7 +323,7 @@ export function NutritionPlanManager({
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => onDeleteMeal(meal.id)}
+                        aria-label={"Удалить "+meal.name} onClick={() => onDeleteMeal(meal.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

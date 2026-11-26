@@ -8,7 +8,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "export:check": "expo export --platform android --output-dir dist-check"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
@@ -35,6 +38,9 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12",
+    "eslint": "^9",
+    "eslint-config-expo": "^58.0.4"
   }
 }

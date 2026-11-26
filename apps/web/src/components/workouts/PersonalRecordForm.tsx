@@ -1,5 +1,6 @@
 "use client";
 
+import { localCalendarDay } from "@fuel/shared";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ export function PersonalRecordForm({ onAdded }: { onAdded: () => void }) {
           recordType,
           value: Number(value),
           unit,
-          achievedAt: new Date(),
+          achievedAt: localCalendarDay(),
         });
         toast.success(isNewRecord ? "Новый личный рекорд!" : "Запись добавлена");
         setExerciseName("");
@@ -51,13 +52,13 @@ export function PersonalRecordForm({ onAdded }: { onAdded: () => void }) {
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="col-span-2 flex flex-col gap-1.5">
-          <Label>Упражнение</Label>
+
           <ExercisePicker value={exerciseName} onChange={setExerciseName} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>Тип</Label>
-          <Select value={recordType} onValueChange={setRecordType}>
-            <SelectTrigger>
+          <Label htmlFor="PersonalRecordForm-selection">Тип</Label>
+          <Select name="selection" value={recordType} onValueChange={setRecordType}>
+              <SelectTrigger id="PersonalRecordForm-selection">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -70,12 +71,12 @@ export function PersonalRecordForm({ onAdded }: { onAdded: () => void }) {
           </Select>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>Значение</Label>
-          <Input type="number" value={value} onChange={(e) => setValue(e.target.value)} />
+          <Label htmlFor="PersonalRecordForm-value">Значение</Label>
+          <Input id="PersonalRecordForm-value" name="value" type="number" value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>Единица</Label>
-          <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
+          <Label htmlFor="PersonalRecordForm-unit">Единица</Label>
+          <Input id="PersonalRecordForm-unit" name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
         </div>
         <div className="col-span-2 flex items-end sm:col-span-4">
           <Button

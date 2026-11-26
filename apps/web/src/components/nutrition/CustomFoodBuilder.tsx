@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,11 +14,12 @@ import { getActionErrorMessage } from "@/lib/action-error";
 import type { NormalizedFood } from "@/lib/food-search";
 
 interface ComponentRow {
+  key: number;
   food: NormalizedFood | null;
   grams: string;
 }
 
-const emptyRow = (): ComponentRow => ({ food: null, grams: "" });
+const emptyRow = (key: number): ComponentRow => ({ key, food: null, grams: "" });
 
 /** Turns a cocktail-template component (volume/ABV based) into a per-100g food row. */
 function templateToFood(component: CocktailComponent): NormalizedFood {
@@ -37,8 +38,9 @@ function templateToFood(component: CocktailComponent): NormalizedFood {
 }
 
 export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
+  const nextKey = useRef(2);
   const [name, setName] = useState("");
-  const [rows, setRows] = useState<ComponentRow[]>([emptyRow(), emptyRow()]);
+  const [rows, setRows] = useState<ComponentRow[]>([emptyRow(0), emptyRow(1)]);
   const [isPending, startTransition] = useTransition();
 
   const updateRow = (index: number, patch: Partial<ComponentRow>) => {
@@ -49,7 +51,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
     const template = COCKTAIL_TEMPLATES.find((t) => t.name === templateName);
     if (!template) return;
     setName(template.name);
-    setRows(template.components.map((c) => ({ food: templateToFood(c), grams: String(c.volumeMl) })));
+    setRows(template.components.map((c) => ({ key:nextKey.current++,food: templateToFood(c), grams: String(c.volumeMl) })));
   };
 
   const preview = useMemo(() => {
@@ -92,7 +94,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
         await createCustomFood({ name: name.trim(), components });
         toast.success("Продукт сохранён");
         setName("");
-        setRows([emptyRow(), emptyRow()]);
+        setRows([emptyRow(0), emptyRow(1)]);
         onSaved();
       } catch (err) {
         toast.error(getActionErrorMessage(err, "Не удалось сохранить продукт"));
@@ -107,8 +109,8 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label>Название</Label>
-          <Input
+          <Label htmlFor="CustomFoodBuilder-name">Название</Label>
+          <Input id="CustomFoodBuilder-name" name="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Кофе с молоком (мой рецепт)"
@@ -131,17 +133,16 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
 
         <div className="flex flex-col gap-2">
           {rows.map((row, index) => (
-            <div key={index} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
+            <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 rounded-lg border p-3 lg:grid-cols-[minmax(0,1fr)_6rem_auto] [&>div:first-child]:col-span-full lg:[&>div:first-child]:col-span-1">
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Компонент</Label>
-                <FoodSearchCombobox onSelect={(food) => updateRow(index, { food })} />
+                <FoodSearchCombobox label={"Поиск ингредиента " + (index + 1)} onSelect={(food) => updateRow(index, { food })} />
                 {row.food && (
                   <span className="text-xs text-muted-foreground">Выбрано: {row.food.name}</span>
                 )}
               </div>
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Граммы</Label>
-                <Input
+                <Label htmlFor={"CustomFoodBuilder-grams-" + index} className="text-xs">Граммы</Label>
+                <Input id={"CustomFoodBuilder-grams-" + index} name="grams"
                   type="number"
                   value={row.grams}
                   onChange={(e) => updateRow(index, { grams: e.target.value })}
@@ -151,6 +152,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                aria-label={"Удалить ингредиент " + (index + 1)}
                 onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
                 disabled={rows.length === 2}
               >
@@ -163,7 +165,7 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
             variant="outline"
             size="sm"
             className="self-start"
-            onClick={() => setRows((prev) => [...prev, emptyRow()])}
+            onClick={() => {const row=emptyRow(nextKey.current++);setRows(prev=>[...prev,row]);}}
           >
             <Plus className="h-3.5 w-3.5" /> Компонент
           </Button>
@@ -171,9 +173,9 @@ export function CustomFoodBuilder({ onSaved }: { onSaved: () => void }) {
 
         {preview && (
           <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-            Итого на 100 г: {preview.per100g.caloriesPer100g ?? 0} ккал · Б{" "}
-            {preview.per100g.proteinPer100g ?? 0} · У {preview.per100g.carbsPer100g ?? 0} · Ж{" "}
-            {preview.per100g.fatPer100g ?? 0}
+            Итого на 100 г: {preview.per100g.caloriesPer100g ?? "—"} ккал · Б{" "}
+            {preview.per100g.proteinPer100g ?? "—"} · У {preview.per100g.carbsPer100g ?? "—"} · Ж{" "}
+            {preview.per100g.fatPer100g ?? "—"}
             {preview.per100g.alcoholPer100g ? ` · Алк ${preview.per100g.alcoholPer100g}` : ""}
           </div>
         )}

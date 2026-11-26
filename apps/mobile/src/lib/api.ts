@@ -1,49 +1,65 @@
-import axios from "axios";
-import * as SecureStore from "expo-secure-store";
+import axios, { CanceledError, isAxiosError } from "axios";
+import type { Candidate } from "./mobile-state";
 
 export const TOKEN_KEY = "fuel.apiToken";
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? "http://localhost:3001" : "")).replace(/\/+$/, "");
 
-/** Base URL of the Fuel API (web app serves /api/v1). */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001";
-
-/** Envelope returned by every /api/v1 handler. */
 export interface ApiEnvelope<T> {
   ok: boolean;
   data?: T;
   error?: string;
 }
 
-export const api = axios.create({
-  baseURL: `${API_URL}/api/v1`,
-  timeout: 30_000,
-});
+/** An immutable bearer and abort controller belong to one identity only. */
+export function createApi(token?: string, signal?: AbortSignal) {
+  // Axios exposes create on its default instance in its TypeScript declarations.
+  // eslint-disable-next-line import/no-named-as-default-member
+  const client = axios.create({
+    baseURL: API_URL + "/api/v1", timeout: 30_000, signal,
+    headers: token ? { Authorization: "Bearer " + token } : undefined,
+  });
+  client.interceptors.request.use(config => {
+    if (!API_URL || (!__DEV__ && !/^https:\/\//i.test(API_URL))) {
+      throw new Error("Для этой сборки нужен HTTPS-адрес API в EXPO_PUBLIC_API_URL.");
+    }
+    if (signal?.aborted) throw new CanceledError();
+    return config;
+  });
+  return client;
+}
 
-api.interceptors.request.use(async (config) => {
-  const token = await SecureStore.getItemAsync(TOKEN_KEY);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
-/** Unwraps the { ok, data } envelope, turning failures into thrown errors. */
 export function unwrap<T>(envelope: ApiEnvelope<T>): T {
-  if (!envelope.ok || envelope.data === undefined) {
-    throw new Error(envelope.error ?? "REQUEST_FAILED");
-  }
+  if (!envelope.ok || envelope.data === undefined) throw new Error(envelope.error ?? "REQUEST_FAILED");
   return envelope.data;
 }
 
-/** Maps transport errors to a human-readable reason for the UI. */
+const errors: Record<string, string> = {
+  UNAUTHORIZED: "Сессия истекла. Войдите снова.",
+  INVALID_CREDENTIALS: "Проверьте email и пароль.",
+  AI_NOT_CONFIGURED: "Распознавание не настроено на сервере.",
+  RATE_LIMITED: "Лимит запросов исчерпан. Повторите позже.",
+  AI_BUDGET_EXCEEDED: "Лимит распознавания исчерпан. Повторите позже.",
+  NOTHING_RECOGNIZED: "Компоненты не распознаны. Попробуйте другой снимок или добавьте еду вручную.",
+  IMAGE_TOO_LARGE: "Файл слишком большой. Выберите меньший снимок.",
+  OFF_UNAVAILABLE: "Open Food Facts сейчас недоступен. Повторите поиск позже или используйте встроенный справочник.",
+  UNSUPPORTED_IMAGE: "Выберите фото в формате JPEG, PNG, WebP или GIF.",
+  UPLOAD_TOO_LARGE: "Суммарный размер файлов слишком велик. Выберите более короткий ролик или фото.",
+  AI_BUSY: "Все слоты распознавания заняты. Повторите позже.",
+  AI_PROVIDER_FAILED: "Сервис распознавания не ответил. Можно повторить запрос или внести блюдо вручную.",
+  INVALID_INPUT: "Проверьте введённые данные.",
+};
+
 export function describeApiError(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const code = (error.response?.data as ApiEnvelope<unknown> | undefined)?.error;
-    if (code === "UNAUTHORIZED") return "Сессия истекла, войди заново";
-    if (code === "AI_NOT_CONFIGURED") return "AI не настроен на сервере (нет POLZA_API_KEY)";
-    if (code === "RATE_LIMITED") return "Слишком часто, подожди минуту";
-    if (code === "IMAGE_TOO_LARGE") return "Фото слишком большое (макс. 8 МБ)";
-    if (code) return code;
-    return error.message;
+  if (isAxiosError(error)) {
+    if (!error.response) return "Нет связи с сервером. Проверьте сеть и повторите.";
+    const code = (error.response.data as ApiEnvelope<unknown> | undefined)?.error;
+    if (code && errors[code]) return errors[code];
+    if (error.response.status === 404) return "Запись недоступна в этом аккаунте или удалена.";
+    if (error.response.status === 429) return errors.RATE_LIMITED;
+    if (error.response.status >= 500) return "Сервис временно недоступен. Повторите позже.";
+    return "Сервер отклонил запрос. Проверьте данные и повторите.";
   }
-  return error instanceof Error ? error.message : "Неизвестная ошибка";
+  return error instanceof Error ? (errors[error.message] ?? error.message) : "Не удалось выполнить запрос.";
 }
 
 export interface ApiUser {
@@ -54,7 +70,7 @@ export interface ApiUser {
 }
 
 export interface DaySummary {
-  logs: Array<{
+  logs: {
     id: string;
     name: string;
     mealType: string;
@@ -64,7 +80,7 @@ export interface DaySummary {
     fat: number | null;
     alcoholGrams: number | null;
     gramsLogged: number | null;
-  }>;
+  }[];
   summary: {
     totalCalories: number;
     totalProtein: number;
@@ -103,19 +119,7 @@ export interface NormalizedFood {
   alcoholPer100g?: number | null;
 }
 
-export interface AiCandidate {
-  name: string;
-  estimatedWeightGrams: number;
-  confidence: "high" | "medium" | "low";
-  status: "matched" | "manual";
-  calories?: number;
-  protein?: number;
-  carbs?: number;
-  fat?: number;
-  alcohol?: number;
-}
-
 export interface AiEstimate {
   estimateId: string;
-  items: AiCandidate[];
+  items: Candidate[];
 }

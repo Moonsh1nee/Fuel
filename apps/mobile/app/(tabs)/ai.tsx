@@ -1,256 +1,97 @@
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as VideoThumbnails from "expo-video-thumbnails";
 import { describeApiError } from "@/lib/api";
-import type { AiCandidate } from "@/lib/api";
-import { useAiEstimate, useAiEstimateFrames, useConfirmEstimate } from "@/lib/queries";
+import { useDiaryDay } from "@/lib/day";
+import { editCandidate, nutrientKeys, nutrientLabels, prepareCandidate, type CandidateDraft, type Meal } from "@/lib/mobile-state";
+import { useAiEstimate, useConfirmEstimate, type MediaFile } from "@/lib/queries";
+import { Button, colors, DayPicker, Feedback, Field, MealPicker, Screen, s } from "@/lib/ui";
 
-const VIDEO_FRAME_TIMES_MS = [500, 2000, 4000];
+const sources = { custom: "Ваш продукт", reference: "Встроенный справочник", off: "Open Food Facts" };
+const confidence = { high: "высокая", medium: "средняя", low: "низкая" };
+type Upload = { kind: "image" | "frames"; files: MediaFile[] };
 
-export default function AiScreen() {
-  const estimate = useAiEstimate();
-  const estimateFrames = useAiEstimateFrames();
-  const confirm = useConfirmEstimate();
-  const busy = estimate.isPending || estimateFrames.isPending;
-
-  const [previewUri, setPreviewUri] = useState<string | null>(null);
-  const [estimateId, setEstimateId] = useState<string | null>(null);
-  const [items, setItems] = useState<AiCandidate[]>([]);
-  const [status, setStatus] = useState<string | null>(null);
-
-  async function pickAndEstimate(fromCamera: boolean) {
-    setStatus(null);
-    const permission = fromCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      setStatus("Нужен доступ к камере/галерее");
-      return;
-    }
-
-    const result = fromCamera
-      ? await ImagePicker.launchCameraAsync({ quality: 0.6 })
-      : await ImagePicker.launchImageLibraryAsync({ quality: 0.6 });
-
-    if (result.canceled || !result.assets[0]) return;
-
-    const asset = result.assets[0];
-    setPreviewUri(asset.uri);
-    setItems([]);
-    setEstimateId(null);
-
+async function pickMedia(kind: "camera" | "gallery" | "video"): Promise<Upload | null> {
+  if (kind === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    throw new Error("Разрешите доступ к камере в настройках телефона или выберите фото.");
+  }
+  const result = kind === "camera" ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7 }) :
+    await ImagePicker.launchImageLibraryAsync({ mediaTypes: kind === "video" ? ["videos"] : ["images"], quality: 0.7 });
+  if (result.canceled || !result.assets[0]) return null;
+  const asset = result.assets[0];
+  if (kind !== "video") return { kind: "image", files: [{ uri: asset.uri, name: asset.fileName ?? "meal.jpg", type: asset.mimeType ?? "image/jpeg", blob: asset.file }] };
+  const files: MediaFile[] = [];
+  for (const time of [0, 1500, 3500]) {
+    if (asset.duration != null && time > 0 && time >= asset.duration) continue;
     try {
-      const data = await estimate.mutateAsync({
-        uri: asset.uri,
-        name: asset.fileName ?? "meal.jpg",
-        type: asset.mimeType ?? "image/jpeg",
-      });
-      setEstimateId(data.estimateId);
-      setItems(data.items);
-      setStatus(`Распознано ${data.items.length} компонентов. Проверь граммы и подтверди.`);
-    } catch (error) {
-      setStatus(describeApiError(error));
-    }
+      const frame = await VideoThumbnails.getThumbnailAsync(asset.uri, { time, quality: 0.7 });
+      files.push({ uri: frame.uri, name: "frame-" + time + ".jpg", type: "image/jpeg" });
+    } catch { /* Decoder can reject individual timestamps in short clips. */ }
   }
-
-  function updateItem(index: number, patch: Partial<AiCandidate>) {
-    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
-  }
-
-  async function pickVideoAndEstimate() {
-    setStatus(null);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setStatus("Нужен доступ к галерее");
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["videos"],
-      quality: 0.6,
-    });
-    if (result.canceled || !result.assets[0]) return;
-
-    const videoUri = result.assets[0].uri;
-    setItems([]);
-    setEstimateId(null);
-    setStatus("Извлекаю кадры из видео…");
-
-    try {
-      const frames = [];
-      for (const time of VIDEO_FRAME_TIMES_MS) {
-        try {
-          const thumb = await VideoThumbnails.getThumbnailAsync(videoUri, { time, quality: 0.7 });
-          frames.push({ uri: thumb.uri, name: `frame-${time}.jpg`, type: "image/jpeg" });
-        } catch {
-          // A short clip may have no frame at a given timestamp - skip it.
-        }
-      }
-
-      if (frames.length === 0) {
-        setStatus("Не удалось извлечь кадры из видео");
-        return;
-      }
-
-      setPreviewUri(frames[0].uri);
-      setStatus(`Отправляю ${frames.length} кадров…`);
-      const data = await estimateFrames.mutateAsync(frames);
-      setEstimateId(data.estimateId);
-      setItems(data.items);
-      setStatus(`Распознано ${data.items.length} компонентов. Проверь граммы и подтверди.`);
-    } catch (error) {
-      setStatus(describeApiError(error));
-    }
-  }
-
-  async function submit() {
-    if (!estimateId || items.length === 0) return;
-    setStatus(null);
-    try {
-      const result = await confirm.mutateAsync({
-        estimateId,
-        mealType: "SNACK",
-        items: items.map((item) => ({
-          name: item.name,
-          grams: item.estimatedWeightGrams,
-          calories: item.calories,
-          protein: item.protein,
-          carbs: item.carbs,
-          fat: item.fat,
-          alcohol: item.alcohol,
-        })),
-      });
-      setStatus(`Добавлено записей: ${result.created}`);
-      setItems([]);
-      setEstimateId(null);
-      setPreviewUri(null);
-    } catch (error) {
-      setStatus(describeApiError(error));
-    }
-  }
-
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>AI по фото</Text>
-      <Text style={styles.hint}>
-        Сфотографируй еду — сервер распознает компоненты, а калории возьмёт из базы продуктов.
-        Оценка приблизительная (±30–50 %), проверь граммы перед сохранением.
-      </Text>
-
-      {previewUri && <Image source={{ uri: previewUri }} style={styles.preview} />}
-
-      <View style={styles.row}>
-        <Pressable style={styles.button} onPress={() => pickAndEstimate(true)} disabled={busy}>
-          <Ionicons name="camera" size={18} color="#fff" />
-          <Text style={styles.buttonText}>Снять</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.buttonSecondary]}
-          onPress={() => pickAndEstimate(false)}
-          disabled={busy}
-        >
-          <Ionicons name="images" size={18} color="#f4f6f8" />
-          <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Фото</Text>
-        </Pressable>
-      </View>
-
-      <Pressable
-        style={[styles.button, styles.buttonSecondary]}
-        onPress={pickVideoAndEstimate}
-        disabled={busy}
-      >
-        <Ionicons name="videocam" size={18} color="#f4f6f8" />
-        <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Видео (3 кадра)</Text>
-      </Pressable>
-
-      {busy && (
-        <View style={styles.busyRow}>
-          <ActivityIndicator color="#2f7dff" />
-          <Text style={styles.hint}>Распознаю…</Text>
-        </View>
-      )}
-
-      {status && <Text style={styles.status}>{status}</Text>}
-
-      {items.map((item, index) => (
-        <View key={index} style={styles.card}>
-          <TextInput
-            style={styles.input}
-            value={item.name}
-            onChangeText={(text) => updateItem(index, { name: text })}
-          />
-          <View style={styles.row}>
-            <TextInput
-              style={[styles.input, styles.gramsInput]}
-              keyboardType="numeric"
-              value={String(item.estimatedWeightGrams)}
-              onChangeText={(text) => updateItem(index, { estimatedWeightGrams: Number(text) || 0 })}
-            />
-            <Text style={styles.hint}>
-              {item.calories ?? "?"} ккал · {item.status === "manual" ? "вручную" : "матч"} ·{" "}
-              {item.confidence}
-            </Text>
-          </View>
-        </View>
-      ))}
-
-      {items.length > 0 && (
-        <Pressable style={styles.button} onPress={submit} disabled={confirm.isPending}>
-          {confirm.isPending ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Подтвердить и записать</Text>
-          )}
-        </Pressable>
-      )}
-    </ScrollView>
-  );
+  if (!files.length) throw new Error("Не удалось извлечь кадры. Выберите другой ролик или фото.");
+  return { kind: "frames", files };
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#0b0f14" },
-  content: { padding: 16, paddingBottom: 48, gap: 12 },
-  title: { fontSize: 26, fontWeight: "700", color: "#f4f6f8" },
-  hint: { color: "#6b7887", fontSize: 12, lineHeight: 17 },
-  preview: { width: "100%", height: 220, borderRadius: 16, backgroundColor: "#131a22" },
-  row: { flexDirection: "row", gap: 8, alignItems: "center" },
-  button: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#2f7dff",
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    flex: 1,
-  },
-  buttonSecondary: { backgroundColor: "#131a22" },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 15 },
-  buttonTextSecondary: { color: "#f4f6f8" },
-  busyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  card: { backgroundColor: "#131a22", borderRadius: 14, padding: 12, gap: 8 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#26313d",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: "#f4f6f8",
-    backgroundColor: "#0f151c",
-  },
-  gramsInput: { width: 90 },
-  status: { color: "#8b98a5", fontSize: 13 },
-});
+export default function AiScreen() {
+  const estimate = useAiEstimate(), confirm = useConfirmEstimate();
+  const { day, setDay } = useDiaryDay();
+  const [meal, setMeal] = useState<Meal>("SNACK");
+  const [upload, setUpload] = useState<Upload | null>(null);
+  const [estimateId, setEstimateId] = useState<string | null>(null);
+  const [items, setItems] = useState<CandidateDraft[]>([]);
+  const [busy, setBusy] = useState(false), [notice, setNotice] = useState<string | null>(null);
+  const locked = useRef(false);
+  const pending = busy || confirm.isPending;
+  async function recognize(kind: "camera" | "gallery" | "video" | "retry") {
+    if (locked.current) return;
+    locked.current = true; setBusy(true); setNotice(null);
+    try {
+      const media = kind === "retry" ? upload : await pickMedia(kind);
+      if (!media) return;
+      setUpload(media); setEstimateId(null); setItems([]);
+      const result = await estimate.mutateAsync(media);
+      setItems(result.items.map(editCandidate)); setEstimateId(result.estimateId);
+      setNotice(result.items.length ? "Проверьте источники, порции и дату записи." : "Компоненты не распознаны.");
+    } catch (error) { setNotice(describeApiError(error)); }
+    finally { locked.current = false; setBusy(false); }
+  }
+  function update(id: string, patch: Partial<CandidateDraft>) {
+    setItems(current => current.map(draft => draft.candidate.id === id ? { ...draft, ...patch } : draft));
+  }
+  async function save() {
+    if (!estimateId || locked.current) return;
+    const inputs = items.flatMap(item => prepareCandidate(item)?.input ?? []);
+    if (!inputs.length || inputs.length !== items.length) { setNotice("Проверьте названия, граммы и значения на 100 г."); return; }
+    locked.current = true;
+    try {
+      const result = await confirm.mutateAsync({ estimateId, date: day, mealType: meal, items: inputs });
+      setItems([]); setEstimateId(null); setUpload(null); setNotice("Записей добавлено: " + result.created + " · " + day);
+    } catch (error) { setNotice(describeApiError(error)); }
+    finally { locked.current = false; }
+  }
+  return <Screen title="Еда по фото"><Text style={s.hint}>AI оценивает состав и массу. Пищевая ценность берётся из справочника или с вашей этикетки.</Text>
+    <View style={s.row}><Button label="Снять фото" onPress={() => recognize("camera")} disabled={pending} />
+      <Button label="Выбрать фото" onPress={() => recognize("gallery")} disabled={pending} />
+      <Button label="Видео (до 3 кадров)" onPress={() => recognize("video")} disabled={pending} /></View>
+    {upload && <Image accessibilityLabel="Выбранное фото еды" source={{ uri: upload.files[0].uri }} style={{ width: "100%", height: 180, borderRadius: 12 }} />}
+    {busy && <ActivityIndicator accessibilityLabel="Распознавание" color={colors.accent} />}
+    <Feedback message={notice} />
+    {upload && !estimateId && !busy && <Button label="Повторить распознавание" onPress={() => recognize("retry")} />}
+    {items.map(draft => {
+      const c = draft.candidate, result = prepareCandidate(draft);
+      return <View key={c.id} style={s.card}><Text style={s.heading}>{c.name}</Text>
+        <Text style={s.hint}>Источник: {c.source ? sources[c.source] : "данные нужно ввести вручную"} · Уверенность AI: {confidence[c.confidence]}</Text>
+        <Field label="Название в дневнике" maxLength={200} value={draft.name} onChangeText={name => update(c.id, { name })} editable={!pending} />
+        <Field label="Порция, г" keyboardType="decimal-pad" value={draft.grams} onChangeText={grams => update(c.id, { grams })} editable={!pending} />
+        {c.status === "manual" && <><Text style={s.hint}>Укажите значения на 100 г. Пустое поле сохранится как неизвестное.</Text>
+          {nutrientKeys.map(key => <Field key={key} label={nutrientLabels[key] + " на 100 г"} value={draft.manual[key]} keyboardType="decimal-pad" editable={!pending}
+            onChangeText={value => update(c.id, { manual: { ...draft.manual, [key]: value } })} />)}</>}
+        {result ? <Text style={s.text}>На порцию: {result.scaled.calories ?? "—"} ккал · Б {result.scaled.protein ?? "—"} · Ж {result.scaled.fat ?? "—"} · У {result.scaled.carbs ?? "—"} · алкоголь {result.scaled.alcohol ?? "—"} г</Text> :
+          <Text style={s.error}>Проверьте название, порцию и значения на 100 г.</Text>}
+        <Button label="Исключить из записи" disabled={pending} onPress={() => setItems(current => current.filter(i => i.candidate.id !== c.id))} /></View>;
+    })}
+    {!!items.length && <><DayPicker day={day} onChange={setDay} /><MealPicker value={meal} onChange={setMeal} />
+      <Button primary label="Подтвердить и записать" disabled={pending || items.some(i => !prepareCandidate(i))} onPress={save} /></>}
+  </Screen>;
+}

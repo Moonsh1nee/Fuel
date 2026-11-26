@@ -27,14 +27,17 @@ export function DayCell({
     <button
       type="button"
       onClick={onClick}
+      aria-current={isToday ? "date" : undefined}
+      aria-label={date.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"})+" · Приёмов пищи: "+entries.length}
       className={cn(
-        "flex min-h-24 flex-col gap-1 rounded-lg border border-border p-1.5 text-left text-xs transition-colors hover:bg-muted/50",
-        !isCurrentMonth && "opacity-40",
+        "flex min-h-12 min-w-0 flex-col gap-1 rounded-lg border border-border p-1 sm:min-h-24 sm:p-1.5 text-left text-xs transition-colors hover:bg-muted/50",
+        !isCurrentMonth && "text-muted-foreground",
         isToday && "border-primary",
       )}
     >
       <span className="font-medium">{date.getDate()}</span>
-      <div className="flex flex-col gap-0.5">
+      {entries.length>0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary sm:hidden"/>}
+      <div className="hidden w-full min-w-0 flex-col gap-0.5 sm:flex">
         {entries.slice(0, 3).map((entry) => (
           <span key={entry.id} className="truncate rounded bg-muted px-1 py-0.5">
             {MEAL_SHORT[entry.mealType] ?? entry.mealType}: {entry.recipe.name}

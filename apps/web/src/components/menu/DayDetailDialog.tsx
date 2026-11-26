@@ -65,7 +65,7 @@ export function DayDetailDialog({
                 <span className="font-medium">{entry.recipe.name}</span>
                 <span className="text-xs text-muted-foreground">
                   {entry.servings} порц. ·{" "}
-                  {Math.round((entry.recipe.caloriesPerServing ?? 0) * entry.servings)} ккал
+                  {entry.recipe.caloriesPerServing == null ? "—" : Math.round(entry.recipe.caloriesPerServing * entry.servings)} ккал
                 </span>
               </div>
               <Button
@@ -73,6 +73,7 @@ export function DayDetailDialog({
                 variant="ghost"
                 size="icon-sm"
                 disabled={isPending}
+                aria-label={"Удалить "+entry.recipe.name}
                 onClick={() => onDelete(entry.id)}
               >
                 <Trash2 className="h-4 w-4" />

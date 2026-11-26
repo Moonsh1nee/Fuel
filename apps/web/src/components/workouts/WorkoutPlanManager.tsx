@@ -76,12 +76,12 @@ function NewPlanDialog({ onCreated }: { onCreated: () => void }) {
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Название</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="WorkoutPlanManager-name">Название</Label>
+            <Input id="WorkoutPlanManager-name" name="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Дней в неделю</Label>
-            <Input
+            <Label htmlFor="WorkoutPlanManager-daysPerWeek">Дней в неделю</Label>
+            <Input id="WorkoutPlanManager-daysPerWeek" name="daysPerWeek"
               type="number"
               min={1}
               max={7}
@@ -141,25 +141,25 @@ function AddExerciseDialog({ planId, onAdded }: { planId: string; onAdded: () =>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Упражнение</Label>
+
             <ExercisePicker value={name} onChange={setName} />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs">Сеты</Label>
-              <Input type="number" value={sets} onChange={(e) => setSets(e.target.value)} />
+              <Label htmlFor="WorkoutPlanManager-sets" className="text-xs">Сеты</Label>
+              <Input id="WorkoutPlanManager-sets" name="sets" type="number" value={sets} onChange={(e) => setSets(e.target.value)} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs">Повт.</Label>
-              <Input
+              <Label htmlFor="WorkoutPlanManager-repsPerSet" className="text-xs">Повт.</Label>
+              <Input id="WorkoutPlanManager-repsPerSet" name="repsPerSet"
                 type="number"
                 value={repsPerSet}
                 onChange={(e) => setRepsPerSet(e.target.value)}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs">Вес, кг</Label>
-              <Input type="number" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
+              <Label htmlFor="WorkoutPlanManager-weightKg" className="text-xs">Вес, кг</Label>
+              <Input id="WorkoutPlanManager-weightKg" name="weightKg" type="number" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
             </div>
           </div>
           <Button type="button" disabled={isPending || !name.trim()} onClick={onSubmit}>
@@ -210,21 +210,21 @@ export function WorkoutPlanManager({
 
       {plans.map((plan) => (
         <Card key={plan.id}>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-wrap items-center justify-between">
             <div>
               <CardTitle>{plan.name}</CardTitle>
               {plan.daysPerWeek && (
                 <p className="text-xs text-muted-foreground">{plan.daysPerWeek} дней в неделю</p>
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <AddExerciseDialog planId={plan.id} onAdded={onChanged} />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 disabled={isPending}
-                onClick={() => onDeletePlan(plan.id)}
+                aria-label={"Удалить план "+plan.name} onClick={() => onDeletePlan(plan.id)}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -252,7 +252,7 @@ export function WorkoutPlanManager({
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => onDeleteExercise(exercise.id)}
+                        aria-label={"Удалить "+exercise.name} onClick={() => onDeleteExercise(exercise.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

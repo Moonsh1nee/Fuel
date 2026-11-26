@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,11 @@ function toNormalizedFood(food: CustomFoodItem): NormalizedFood {
   };
 }
 
-export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFood) => void }) {
+export function FoodSearchCombobox({ onSelect, label = "Поиск продукта" }: { label?: string; onSelect: (food: NormalizedFood) => void }) {
+  const id = useId();
+  const seq = useRef(0);
+  const [status,setStatus] = useState("");
+  const [libraryError,setLibraryError] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NormalizedFood[]>([]);
   const [customFoods, setCustomFoods] = useState<CustomFoodItem[]>([]);
@@ -43,7 +47,7 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
   useEffect(() => {
     listCustomFoods()
       .then(setCustomFoods)
-      .catch(() => setCustomFoods([]));
+      .catch(() => setLibraryError(true));
   }, []);
 
   const matchingCustomFoods = useMemo(() => {
@@ -61,22 +65,26 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
 
   const search = () => {
     if (!query.trim()) return;
+    const request = ++seq.current;
+    setStatus("");
     startTransition(async () => {
       try {
         const res = await fetch(`/api/foods/search?q=${encodeURIComponent(query.trim())}`);
-        if (!res.ok) {
-          setResults([]);
-          return;
-        }
+        if (!res.ok) throw new Error("search failed");
         const body = (await res.json()) as { results: NormalizedFood[] };
+        if (request !== seq.current) return;
         setResults(body.results);
+        if (!body.results.length) setStatus("В Open Food Facts совпадений нет.");
       } catch {
+        if (request !== seq.current) return;
+        setStatus("Не удалось выполнить поиск в Open Food Facts. Можно повторить поиск или ввести продукт вручную.");
         setResults([]);
       }
     });
   };
 
   const select = (food: NormalizedFood) => {
+    ++seq.current; setStatus("");
     onSelect(food);
     setResults([]);
     setQuery("");
@@ -104,22 +112,25 @@ export function FoodSearchCombobox({ onSelect }: { onSelect: (food: NormalizedFo
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      <div className="flex min-w-0 gap-2">
         <Input
-          placeholder="Найти продукт: рис, курица, творог…"
+          id={id} name="foodSearch" placeholder="Рис, курица, творог…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {++seq.current;setResults([]);setStatus("");setQuery(e.target.value);}}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), search())}
         />
-        <Button type="button" variant="outline" onClick={search} disabled={isPending} title="Искать в Open Food Facts">
+        <Button type="button" variant="outline" onClick={search} disabled={isPending || !query.trim()} aria-label="Поиск в Open Food Facts" title="Искать в Open Food Facts">
           <Search className="h-4 w-4" />
         </Button>
       </div>
+      {status && <p role="status" className="text-sm">{status}</p>}
+      {libraryError && <p role="status" className="text-xs text-muted-foreground">Свои продукты не загрузились. Справочник и ручной ввод доступны.</p>}
       {query.trim() && (
         <button
           type="button"
           onClick={addManually}
-          className="self-start text-xs text-muted-foreground underline-offset-2 hover:underline"
+          className="max-w-full self-start text-left break-all text-sm text-muted-foreground underline-offset-2 hover:underline"
         >
           Добавить «{query.trim()}» вручную, без данных КБЖУ
         </button>

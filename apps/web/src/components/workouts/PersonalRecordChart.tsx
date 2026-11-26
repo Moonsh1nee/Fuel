@@ -55,10 +55,10 @@ export function PersonalRecordChart({ records }: { records: PersonalRecordItem[]
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between gap-3">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle>Прогрессия рекорда</CardTitle>
         <Select value={activeKey} onValueChange={setSelectedKey}>
-          <SelectTrigger className="w-56">
+          <SelectTrigger aria-label="Упражнение и тип рекорда" className="max-w-full sm:w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -100,7 +100,7 @@ export function PersonalRecordChart({ records }: { records: PersonalRecordItem[]
                   fontSize: 12,
                 }}
               />
-              <Line type="monotone" dataKey="value" stroke="var(--color-chart-3)" strokeWidth={2} dot={{ r: 3 }} />
+              <Line isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--color-chart-3)" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         )}

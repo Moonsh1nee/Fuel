@@ -25,8 +25,8 @@ export function BottomNav() {
             key={link.href}
             href={link.href}
             aria-current={isActive ? "page" : undefined}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${
-              isActive ? "text-fuel" : "text-muted-foreground"
+            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors ${
+              isActive ? "text-fuel-text" : "text-muted-foreground"
             }`}
           >
             <Icon className="h-5 w-5" />

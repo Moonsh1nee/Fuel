@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { listWorkoutLogsRange } from "@/lib/actions/workouts";
-import { buildWeeklyVolumeTrend, type WeeklyVolumePoint } from "@fuel/shared";
+import { localCalendarDay, buildWeeklyVolumeTrend, type WeeklyVolumePoint } from "@fuel/shared";
 
 const WEEKS = 12;
 const weekFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
@@ -26,7 +26,7 @@ export function VolumeTrendChart() {
     start.setDate(start.getDate() - WEEKS * 7);
 
     startTransition(async () => {
-      const logs = await listWorkoutLogsRange(start, end);
+      const logs = await listWorkoutLogsRange(localCalendarDay(start), localCalendarDay(end));
       setPoints(buildWeeklyVolumeTrend(logs, start, WEEKS));
     });
   }, []);
@@ -68,7 +68,7 @@ export function VolumeTrendChart() {
                   fontSize: 12,
                 }}
               />
-              <Bar dataKey="totalVolume" fill="var(--color-chart-2)" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={false} dataKey="totalVolume" fill="var(--color-chart-2)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}

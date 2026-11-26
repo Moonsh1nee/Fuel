@@ -77,9 +77,9 @@ export function GenerateMonthDialog({
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label>Использовать цели плана</Label>
-            <Select value={planId} onValueChange={setPlanId}>
-              <SelectTrigger>
+            <Label htmlFor="GenerateMonthDialog-selection">Использовать цели плана</Label>
+            <Select name="selection" value={planId} onValueChange={setPlanId}>
+              <SelectTrigger id="GenerateMonthDialog-selection">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

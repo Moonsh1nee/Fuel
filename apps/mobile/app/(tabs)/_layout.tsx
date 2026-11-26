@@ -1,17 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Redirect, Tabs } from "expo-router";
-import { useAuth } from "@/lib/auth";
+import { Tabs } from "expo-router";
+import { AccountGate } from "@/lib/account-gate";
+import { colors } from "@/lib/ui";
 
 export default function TabsLayout() {
-  const { status } = useAuth();
-  if (status !== "signedIn") return <Redirect href="/login" />;
-
   return (
-    <Tabs
+    <AccountGate><Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#2f7dff",
-        tabBarInactiveTintColor: "#6b7887",
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: "#0b0f14", borderTopColor: "#1b242e" },
       }}
     >
@@ -43,6 +41,6 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="trending-up" color={String(color)} size={size} />,
         }}
       />
-    </Tabs>
+    </Tabs></AccountGate>
   );
 }

@@ -6,9 +6,11 @@ import { ExerciseLibraryBrowser } from "@/components/workouts/ExerciseLibraryBro
 
 export default function WorkoutsPage() {
   return (
+    <>
+    <h1 className="page-title">Тренировки</h1>
     <Tabs defaultValue="log">
       <TabsList>
-        <TabsTrigger value="log">Лог</TabsTrigger>
+        <TabsTrigger value="log">Дневник</TabsTrigger>
         <TabsTrigger value="plans">Планы</TabsTrigger>
         <TabsTrigger value="records">Рекорды</TabsTrigger>
         <TabsTrigger value="exercises">Упражнения</TabsTrigger>
@@ -25,6 +27,6 @@ export default function WorkoutsPage() {
       <TabsContent value="exercises">
         <ExerciseLibraryBrowser />
       </TabsContent>
-    </Tabs>
+    </Tabs></>
   );
 }

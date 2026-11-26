@@ -6,7 +6,7 @@ const RECORD_TYPE_LABELS: Record<string, string> = {
   max_volume: "Макс. объём",
 };
 
-const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
+const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
 
 export interface PersonalRecordItem {
   id: string;
